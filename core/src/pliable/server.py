@@ -193,7 +193,11 @@ class Session(SketchHandlers, DatumHandlers, ToolHandlers, SessionHandlers, Quer
             return self._sketch_extrude(request)
         if kind == "sketch_offset":
             try:
-                return sketch.offset_entities(request["sketch"], [int(i) for i in request["entities"]], float(request["distance"]))
+                side = request.get("side")
+                return sketch.offset_entities(
+                    request["sketch"], [int(i) for i in request["entities"]], float(request["distance"]),
+                    join=str(request.get("join", "round")), side=None if side is None else (float(side[0]), float(side[1])),
+                )
             except (KeyError, TypeError, ValueError) as e:
                 raise RequestError(f"Malformed sketch request: {e!r}") from e
         if kind == "sketch_project":

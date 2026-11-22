@@ -68,12 +68,12 @@ from .profiles import (
     _host_face,
     add_regions,
     MIN_LOOP_AREA,
-    offset_entities,
     profile_face,
     profile_meshes,
     region_face,
     regions,
 )  # noqa: F401
+from .offset import offset_entities  # noqa: F401
 from .operations import (
     _translation,
     extrude,
