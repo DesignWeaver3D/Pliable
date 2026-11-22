@@ -134,6 +134,7 @@ export const SKETCH_ICONS: Record<string, string> = {
   split: '<path d="M4 12h6M14 12h6"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><path d="M12 5v4M12 15v4" stroke-dasharray="1.5 2"/>',
   fillet: '<path d="M4 3v10a8 8 0 0 0 8 8h8" stroke-width="2.2"/><path d="M4 13a8 8 0 0 0 8 8" stroke-width="4" opacity=".35"/><circle cx="12" cy="13" r="1.8" fill="currentColor" stroke="none"/>',
   chamfer: '<path d="M4 3v10l8 8h8" stroke-width="2.2"/><path d="M4 13l8 8" stroke-width="4" opacity=".35"/>',
+  offset: '<path d="M3 4v9a8 8 0 0 0 8 8h9" stroke-width="2.2"/><path d="M9 4v9a2 2 0 0 0 2 2h9" opacity=".5"/>',
   extend: '<path d="M4 12h9" /><path d="M13 12h5" stroke-dasharray="2 2"/><path d="M20 6v12"/><path d="M16 9l3 3-3 3"/>',
   polygon: '<path d="M12 3.5l7.5 5.5-2.9 8.8H7.4L4.5 9z" fill="currentColor" fill-opacity=".12"/><text x="12" y="15" text-anchor="middle" font-size="8" font-family="system-ui, sans-serif" font-weight="700" fill="currentColor" stroke="none">n</text>',
   triangle: '<path d="M12 4l8.5 15h-17z" fill="currentColor" fill-opacity=".12"/>',

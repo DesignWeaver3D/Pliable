@@ -8,7 +8,8 @@ import { freeMessage, freeParts } from "./sketchfreedom.ts";
 import { guard, leave } from "./sketchleave.ts";
 import { flipPlane, pickMoveFrom, pickMoveTo, showPlaneHandles } from "./sketchplanemove.ts";
 import { joinSelection } from "./sketchjoin.ts";
-import { offsetSelection, roundSelectedCorner, toggleConstruction, transformButtons } from "./sketchtransform.ts";
+import { roundSelectedCorner, toggleConstruction, transformButtons } from "./sketchtransform.ts";
+import { offsetSelection } from "./sketchoffsettool.ts";
 import { toggleProjectPick } from "./sketchproject.ts";
 import { buildGrid, renderSketch } from "./sketchrender.ts";
 import type { SketchMode } from "./sketch.ts";
@@ -102,7 +103,7 @@ export function renderPanel(mode: SketchMode) {
     distance.addEventListener("input", () => (mode.offset.distance = fieldNumber(distance) ?? 0));
     const offsetRow = el("div", "row-buttons");
     offsetRow.append(button("Offset", () => offsetSelection(mode)), distance);
-    constraintsBox.append(offsetRow);
+    if (mode.tool !== "offset") constraintsBox.append(offsetRow); // the Offset tool has its own distance box
     const construction = button("Toggle construction", () => toggleConstruction(mode));
     construction.title = keyNames("Construction geometry guides the sketch but is not part of the profile. Pressing Alt does the same for the selected curves");
     constraintsBox.append(construction);

@@ -1,7 +1,7 @@
 /** The names the sketch tools share: the tool ids and their strip entries, what the sketch asks of the app around it, a snapped click, and a point drag. Imports no sketch module, so any of them may import this one. */
 import type { MeshData } from "./client.ts";
 
-export type Tool = "select" | "line" | "rectangle" | "rectcentre" | "circle" | "circle3" | "arc" | "arc3" | "arctan" | "arcrad" | "tancircle" | "tanarc" | "slot" | "point" | "polygon" | "ellipse" | "ellarc" | "spline" | "trim" | "extend" | "split" | "fillet" | "chamfer" | "triangle" | "pentagon" | "hexagon" | "octagon";
+export type Tool = "select" | "line" | "rectangle" | "rectcentre" | "circle" | "circle3" | "arc" | "arc3" | "arctan" | "arcrad" | "tancircle" | "tanarc" | "slot" | "point" | "polygon" | "ellipse" | "ellarc" | "spline" | "trim" | "extend" | "split" | "fillet" | "chamfer" | "offset" | "triangle" | "pentagon" | "hexagon" | "octagon";
 
 export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: "select", label: "Select", hint: "Click to select, drag points, Delete removes" },
@@ -25,6 +25,7 @@ export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: "split", label: "Split", hint: "Click a line, an ellipse or an elliptical arc where it should be cut" },
   { id: "fillet", label: "Fillet", hint: "Click a corner where two lines or arcs meet (or one of its curves), or pick two curves, to round it; the radius is set in the sketch card" },
   { id: "chamfer", label: "Chamfer", hint: "Click a corner where two lines or arcs meet (or one of its curves), or pick two curves, to bevel it; the distance is set in the sketch card" },
+  { id: "offset", label: "Offset", hint: "Select the curves to offset (before or after starting the tool), then click on the side the copy goes; the distance and the corner style are set in the sketch card" },
   { id: "extend", label: "Extend", hint: "Click near the end of a line to stretch it to the next curve" },
   { id: "polygon", label: "Polygon", hint: "Click the center, then a corner; the number of sides is set in the sketch card (3 to 64)" },
 ];

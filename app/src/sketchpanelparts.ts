@@ -8,6 +8,7 @@ import { deleteButton } from "./deletebutton.ts";
 import type { SketchOptions } from "./sketchoptions.ts";
 import type { Tool } from "./sketchtypes.ts";
 import type { ArcOptions } from "./sketcharcoptions.ts";
+import type { OffsetJoin } from "./sketchoffset.ts";
 import { numericField, fieldNumber, fieldText } from "./numberfield.ts";
 
 export interface PanelContext {
@@ -19,6 +20,7 @@ export interface PanelContext {
   options: SketchOptions;
   rectOptions: { corner: "none" | "fillet" | "chamfer"; size: number };
   arcOptions: ArcOptions;
+  offset: { distance: number; join: OffsetJoin };
   tool: Tool;
   saveOptions(): void;
   pushUndo(): void;
@@ -101,6 +103,21 @@ export function buildToolOptions(ctx: PanelContext): HTMLElement {
     const row = el("label", "", ctx.tool === "fillet" ? "Radius " : "Distance ");
     row.append(size);
     tools.append(row);
+  }
+  if (ctx.tool === "offset") {
+    const size = document.createElement("input");
+    numericField(size);
+    size.value = fieldText(Math.abs(ctx.offset.distance));
+    size.title = "Offset distance; the copy goes on the side you click";
+    size.addEventListener("keydown", (e) => e.stopPropagation());
+    size.addEventListener("input", () => (ctx.offset.distance = Math.abs(fieldNumber(size) ?? 0)));
+    const join = document.createElement("select");
+    join.title = "Round corners keep the copy the same distance away everywhere; sharp corners extend the sides until they meet";
+    for (const [v, label] of [["round", "Round corners"], ["sharp", "Sharp corners"]]) join.append(new Option(label, v, false, v === ctx.offset.join));
+    join.addEventListener("change", () => (ctx.offset.join = join.value as OffsetJoin));
+    const row = el("label", "", "Distance ");
+    row.append(size);
+    tools.append(row, join);
   }
   if (ctx.tool === "rectangle" || ctx.tool === "rectcentre") {
     const corner = document.createElement("select");

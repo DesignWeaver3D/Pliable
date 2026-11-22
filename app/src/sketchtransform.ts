@@ -1,4 +1,4 @@
-/** Edits of the sketch selection: the transform buttons (move, rotate, scale, mirror, arrays), offset, corner rounding and construction. */
+/** Edits of the sketch selection: the transform buttons (move, rotate, scale, mirror, arrays), corner rounding and construction. */
 import * as E from "./sketchedit.ts";
 import * as M from "./sketchmodel.ts";
 import { roundAt } from "./sketchcorner.ts";
@@ -77,23 +77,6 @@ export function transformButtons(mode: SketchMode): HTMLElement | null {
     await applyEdit(mode, () => E.repeat(mode.s, sel, count, (k) => ({ map: E.rotation(k * step, a.values[2], a.values[3]) })));
   });
   return row;
-}
-
-/** Add parallel copies of the selected curves, `offset.distance` away (positive grows a closed outline). */
-export async function offsetSelection(mode: SketchMode) {
-  const ids = mode.selection.filter((x) => x.kind === "entity").map((x) => x.id);
-  try {
-    const made = await mode.core.request<{ points: M.SketchPoint[]; entities: M.SketchEntity[] }>("sketch_offset", { sketch: mode.s, entities: ids, distance: mode.offset.distance });
-    pushUndo(mode);
-    mode.s.points.push(...made.points);
-    mode.s.entities.push(...made.entities);
-    mode.selection = made.entities.map((e) => ({ kind: "entity" as const, id: e.id }));
-    resolveSketch(mode);
-    renderSketch(mode);
-    mode.host.status(`Offset ${made.entities.length} curve${made.entities.length === 1 ? "" : "s"} by ${mode.offset.distance}`);
-  } catch (e) {
-    mode.host.status((e as Error).message, true);
-  }
 }
 
 /** Round or bevel the selected corner (a point where two lines meet) with the rectangle corner size. */

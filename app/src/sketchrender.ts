@@ -106,7 +106,7 @@ export function liveDimensions(mode: SketchMode): Dimension[] {
   return Pv.liveDimensions(mode);
 }
 
-/** Rubber-band shapes for the drawing in progress. */
+/** Rubber-band shapes for the drawing in progress, and the Offset tool's copy before it is placed. */
 export function pendingShapes(mode: SketchMode): [number, number][][] {
-  return Pv.pendingShapes(mode);
+  return [...Pv.pendingShapes(mode), ...mode.offset.preview];
 }
