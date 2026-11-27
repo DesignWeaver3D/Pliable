@@ -8,9 +8,10 @@ import { TypedFields } from "./typedentry.ts";
 import { projectOnSegment } from "./segmentmath.ts";
 import { mirrorEnd, segmentPx } from "./pushpullhit.ts";
 import { isPushPullArrow, pickScore, grabFraction, handleColors, handleValue, typedShown, formatValue, snappedIndex, refitRing } from "./handlemath.ts";
-import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, ARC_RADIUS_PX, ARC_REST_OPACITY, COLOR_SNAPPED, RING_VIEW_FRACTION, HOVER_SCALE, ACTIVE_SCALE, LABEL_TYPING_OUTLINE } from "./gizmostyle.ts";
+import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, ARC_RADIUS_PX, COLOR_SNAPPED, RING_VIEW_FRACTION, HOVER_SCALE, ACTIVE_SCALE, LABEL_TYPING_OUTLINE } from "./gizmostyle.ts";
 import { piePoint } from "./piegizmo.ts";
 import { ARROW_LENGTHS, arrowLength, layOutArrow } from "./gizmoarrow.ts";
+import { styleArc } from "./gizmoarc.ts";
 import { arcDistance, buildHandle, drawPie, reaim, turnArc } from "./manipulatorbuild.ts";
 import { gridStart } from "./manipulatorgrid.ts";
 import { cancelHandle, finishHandle, handleDown, handleKey, handleMove, handleUp } from "./manipulatordrag.ts";
@@ -201,9 +202,7 @@ export class Manipulator {
       (item.arm.material as THREE.LineBasicMaterial).color.setHex(color);
       const snapped = info.arc ? snappedIndex(handleValue(info, item.travel), info.snaps) : -1;
       if (info.arc && item.axis) {
-        const arc = item.axis.children[0] as THREE.Line;
-        (arc.material as THREE.LineBasicMaterial).color.setHex(snapped >= 0 ? COLOR_SNAPPED : color);
-        (arc.material as THREE.LineBasicMaterial).opacity = hot ? 1 : ARC_REST_OPACITY;
+        styleArc(item.axis.children[0] as THREE.Line, snapped >= 0 ? COLOR_SNAPPED : color, hot);
       }
       group.scale.multiplyScalar(item === this.active?.item ? ACTIVE_SCALE : hot ? HOVER_SCALE : 1); // hovered and dragged handles grow
       const value = handleValue(info, item.travel);

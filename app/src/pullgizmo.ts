@@ -4,7 +4,8 @@
  *  It follows the push/pull arrow handle of the manipulator and holds no state of its own beyond the drag in progress. */
 import * as THREE from "three";
 import { uiIcon } from "./icons.ts";
-import { ARC_STEPS, ARC_HALF_SPAN, ARC_REST_OPACITY, ARM_PX, COLOR_HOT, LABEL_CSS, LABEL_TYPING_OUTLINE, TILT_COLORS, TILT_GRAB_PX, TILT_ICON_AT, TILT_SPHERE } from "./gizmostyle.ts";
+import { arcPointsOn, polylineDistance, styleArc } from "./gizmoarc.ts";
+import { ARC_REST_OPACITY, ARM_PX, COLOR_HOT, LABEL_CSS, LABEL_TYPING_OUTLINE, TILT_COLORS, TILT_GRAB_PX, TILT_ICON_AT, TILT_SPHERE } from "./gizmostyle.ts";
 import type { Manipulator } from "./manipulator.ts";
 import { angleFromNormal, sideFrame, sideToward, tiltAlong, tiltFromDrag, typedTiltKeeping, type PullDirection, type Vec } from "./pulldir.ts";
 import { TypedFields } from "./typedentry.ts";
@@ -105,11 +106,7 @@ export class PullGizmo {
   private arcPoints(layout: Layout, side: number): THREE.Vector3[] {
     const d = new THREE.Vector3(...layout.direction);
     const s = new THREE.Vector3(...layout.sides[side]);
-    return Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
-      const a = -ARC_HALF_SPAN + (2 * ARC_HALF_SPAN * i) / ARC_STEPS;
-      const radius = layout.length * TILT_SPHERE;
-      return layout.base.clone().addScaledVector(d, Math.cos(a) * radius).addScaledVector(s, Math.sin(a) * radius);
-    });
+    return arcPointsOn(layout.base, d, s, layout.length * TILT_SPHERE);
   }
 
   private hide() {
@@ -133,9 +130,7 @@ export class PullGizmo {
     this.group.visible = true;
     this.arcs.forEach((arc, i) => {
       arc.geometry.setFromPoints(this.arcPoints(layout, i));
-      const material = arc.material as THREE.LineBasicMaterial;
-      material.color.setHex(this.hot === i ? COLOR_HOT : TILT_COLORS[i]);
-      material.opacity = this.hot === i ? 1 : ARC_REST_OPACITY;
+      styleArc(arc, this.hot === i ? COLOR_HOT : TILT_COLORS[i], this.hot === i);
     });
     const tip = base.clone().addScaledVector(new THREE.Vector3(...direction), length * TILT_SPHERE * TILT_ICON_AT);
     const rect = this.dom.getBoundingClientRect();
@@ -179,18 +174,14 @@ export class PullGizmo {
   private hit(e: { clientX: number; clientY: number }): number | null {
     const layout = this.layout;
     if (!layout || !this.group.visible) return null;
-    const pointer = new THREE.Vector3(e.clientX, e.clientY, 0);
+    const pointer = new THREE.Vector2(e.clientX, e.clientY);
     let best: number | null = null;
     let bestD = TILT_GRAB_PX;
     for (let side = 0; side < 2; side++) {
-      const points = this.arcPoints(layout, side).map((p) => this.screen(p));
-      for (let i = 0; i + 1 < points.length; i++) {
-        const segment = new THREE.Line3(new THREE.Vector3(points[i].x, points[i].y, 0), new THREE.Vector3(points[i + 1].x, points[i + 1].y, 0));
-        const d = segment.closestPointToPoint(pointer, true, new THREE.Vector3()).distanceTo(pointer);
-        if (d < bestD) {
-          bestD = d;
-          best = side;
-        }
+      const d = polylineDistance(this.arcPoints(layout, side).map((p) => this.screen(p)), pointer);
+      if (d < bestD) {
+        bestD = d;
+        best = side;
       }
     }
     return best;

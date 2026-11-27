@@ -3,8 +3,9 @@ import type { Item } from "./manipulator.ts";
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
 import { handleColors, handleValue, travelFor } from "./handlemath.ts";
+import { arcPointsOn, polylineDistance } from "./gizmoarc.ts";
 import { arrowHeadGeometry, arrowLine, outlinedGrip } from "./gizmoarrow.ts";
-import { ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_HALF_SPAN, ARC_STEPS, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED, LABEL_CSS } from "./gizmostyle.ts";
+import { ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED, LABEL_CSS } from "./gizmostyle.ts";
 import { pieLines, pieTangent } from "./piegizmo.ts";
 import type { Manipulator } from "./manipulator.ts";
 
@@ -54,10 +55,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     const [cx, cy, cz, radius] = info.ring;
     const normal = new THREE.Vector3(...info.axis);
     const points = info.arc
-      ? Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
-          const a = -ARC_HALF_SPAN + (2 * ARC_HALF_SPAN * i) / ARC_STEPS;
-          return new THREE.Vector3(Math.cos(a), Math.sin(a), 0).multiplyScalar(radius);
-        })
+      ? arcPointsOn(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), radius)
       : Array.from({ length: 65 }, (_, i) => new THREE.Vector3(Math.cos((i / 64) * Math.PI * 2), Math.sin((i / 64) * Math.PI * 2), 0).multiplyScalar(radius));
     const circle = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true, opacity: info.arc ? ARC_REST_OPACITY : RING_REST_OPACITY }));
     circle.renderOrder = 9;
@@ -186,10 +184,5 @@ export function arcDistance(manip: HandleBuildContext, item: Item, pointer: THRE
   circle.updateWorldMatrix(true, false);
   const position = circle.geometry.getAttribute("position");
   const points = Array.from({ length: position.count }, (_, i) => manip.screen(circle.localToWorld(new THREE.Vector3().fromBufferAttribute(position, i))));
-  let best = Infinity;
-  for (let i = 0; i + 1 < points.length; i++) {
-    const segment = new THREE.Line3(new THREE.Vector3(points[i].x, points[i].y, 0), new THREE.Vector3(points[i + 1].x, points[i + 1].y, 0));
-    best = Math.min(best, segment.closestPointToPoint(new THREE.Vector3(pointer.x, pointer.y, 0), true, new THREE.Vector3()).distanceTo(new THREE.Vector3(pointer.x, pointer.y, 0)));
-  }
-  return best;
+  return polylineDistance(points, pointer);
 }
