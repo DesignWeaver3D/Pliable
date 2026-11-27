@@ -3,8 +3,8 @@
  *  Using a gizmo or handle never goes through here, so it neither applies nor closes the tool. No DOM. */
 export type ClickAway = "apply" | "ignore";
 
-export function clickAway(next: readonly unknown[]): ClickAway {
-  return next.length === 0 ? "apply" : "ignore";
+export function clickAway(next: readonly unknown[], onItem = false): ClickAway {
+  return next.length === 0 && !onItem ? "apply" : "ignore"; // a Ctrl+click that deselected the last item hit an item, not empty space
 }
 
 /** A card that opened on a selection (the Hole Editor) and was never changed has nothing to apply, so a selection change just closes it (it may open again on the new selection).

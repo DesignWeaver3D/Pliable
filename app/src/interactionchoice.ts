@@ -13,10 +13,11 @@ export class InteractionChoice {
   constructor(private readonly onChange: () => void) {
     this.el.className = "row";
     this.el.title = INTERACT_TITLE;
+    this.el.style.cssText = "flex-direction:column;align-items:stretch;gap:2px"; // the label above the two buttons so neither wraps in the narrow panel
     const label = document.createElement("span");
     label.textContent = INTERACT_HEADING;
     const group = document.createElement("div");
-    group.style.cssText = "display:flex;gap:4px;flex:1";
+    group.style.cssText = "display:flex;gap:4px";
     this.el.append(label, group);
     for (const value of ["this", "others"] as const) {
       const button = document.createElement("button");
