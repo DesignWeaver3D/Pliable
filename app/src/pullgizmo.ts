@@ -4,8 +4,10 @@
  *  It follows the push/pull arrow handle of the manipulator and holds no state of its own beyond the drag in progress. */
 import * as THREE from "three";
 import { uiIcon } from "./icons.ts";
+import { screenPoint } from "./gizmoscreen.ts";
+import { escapeAction, makeLabel } from "./gizmolabel.ts";
 import { arcPointsOn, polylineDistance, styleArc } from "./gizmoarc.ts";
-import { ARC_REST_OPACITY, ARM_PX, COLOR_HOT, LABEL_CSS, LABEL_TYPING_OUTLINE, TILT_COLORS, TILT_GRAB_PX, TILT_ICON_AT, TILT_SPHERE } from "./gizmostyle.ts";
+import { ARC_REST_OPACITY, ARM_PX, COLOR_HOT, LABEL_TYPING_OUTLINE, TILT_COLORS, TILT_GRAB_PX, TILT_ICON_AT, TILT_SPHERE } from "./gizmostyle.ts";
 import type { Manipulator } from "./manipulator.ts";
 import { angleFromNormal, sideFrame, sideToward, tiltAlong, tiltFromDrag, typedTiltKeeping, type PullDirection, type Vec } from "./pulldir.ts";
 import { TypedFields } from "./typedentry.ts";
@@ -86,10 +88,8 @@ export class PullGizmo {
     this.pick.append(uiIcon("pickBase", 22));
     this.pick.addEventListener("click", () => this.onPick());
     layer.append(this.pick);
-    this.label = document.createElement("div");
-    this.label.style.cssText = LABEL_CSS + ";transform:translate(16px,-50%);pointer-events:none";
+    this.label = makeLabel(layer, "transform:translate(16px,-50%);pointer-events:none");
     this.label.hidden = true;
-    layer.append(this.label);
   }
 
   get dragging(): boolean {
@@ -97,9 +97,7 @@ export class PullGizmo {
   }
 
   private screen(p: THREE.Vector3): THREE.Vector2 {
-    const rect = this.dom.getBoundingClientRect();
-    const n = p.clone().project(this.camera());
-    return new THREE.Vector2(((n.x + 1) / 2) * rect.width + rect.left, ((1 - n.y) / 2) * rect.height + rect.top);
+    return screenPoint(p, this.camera(), this.dom);
   }
 
   /** The points of one arc of a layout, in the world: a great circle of the sphere around the base, 60 degrees either side of the tip. */
@@ -237,7 +235,7 @@ export class PullGizmo {
       return true;
     }
     if (e.key === "Escape") {
-      if (this.fields && !this.released) {
+      if (escapeAction(this.fields !== null, this.released) === "mouse") {
         this.fields = null; // the button is still down: back to dragging
         return true;
       }

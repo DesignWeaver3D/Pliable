@@ -3,9 +3,10 @@ import type { Item } from "./manipulator.ts";
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
 import { handleColors, handleValue, travelFor } from "./handlemath.ts";
+import { makeLabel } from "./gizmolabel.ts";
 import { arcPointsOn, polylineDistance } from "./gizmoarc.ts";
 import { arrowHeadGeometry, arrowLine, outlinedGrip } from "./gizmoarrow.ts";
-import { ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED, LABEL_CSS } from "./gizmostyle.ts";
+import { ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED } from "./gizmostyle.ts";
 import { pieLines, pieTangent } from "./piegizmo.ts";
 import type { Manipulator } from "./manipulator.ts";
 
@@ -89,9 +90,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     }
     manip.root.add(axis);
   }
-  const label = document.createElement("div");
-  label.style.cssText = LABEL_CSS + ";transform:translate(10px,-50%)";
-  manip.layer.append(label);
+  const label = makeLabel(manip.layer, "transform:translate(10px,-50%)");
   if (info.badge) {
     tip.visible = false; // a number over its point: no grip
     arm.visible = false;

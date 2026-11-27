@@ -5,6 +5,7 @@ import { planePoint } from "./gridgrip.ts";
 import { ARM_PX, handleValue, snapValue, linkedValues, travelFor, typedTravel, typedStep, lineParam } from "./handlemath.ts";
 import { dragParam } from "./bandslider.ts";
 import { pieAngleAt } from "./piegizmo.ts";
+import { escapeAction } from "./gizmolabel.ts";
 import { gridKey, gridStart, moveGrid } from "./manipulatorgrid.ts";
 import type { Manipulator } from "./manipulator.ts";
 
@@ -82,7 +83,7 @@ export function handleKey(manip: HandleDragContext, e: { key: string }): boolean
     return true;
   }
   if (e.key === "Escape") {
-    if (a.typed !== null && !a.released) {
+    if (escapeAction(a.typed !== null, !!a.released) === "mouse") {
       a.typed = null; // button still held: back to dragging
       a.negative = false;
       return true;

@@ -11,6 +11,7 @@ import { isPushPullArrow, pickScore, grabFraction, handleColors, handleValue, ty
 import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, ARC_RADIUS_PX, COLOR_SNAPPED, RING_VIEW_FRACTION, HOVER_SCALE, ACTIVE_SCALE, LABEL_TYPING_OUTLINE } from "./gizmostyle.ts";
 import { piePoint } from "./piegizmo.ts";
 import { ARROW_LENGTHS, arrowLength, layOutArrow } from "./gizmoarrow.ts";
+import { screenPoint } from "./gizmoscreen.ts";
 import { styleArc } from "./gizmoarc.ts";
 import { arcDistance, buildHandle, drawPie, reaim, turnArc } from "./manipulatorbuild.ts";
 import { gridStart } from "./manipulatorgrid.ts";
@@ -231,9 +232,7 @@ export class Manipulator {
   // ---- Pointer ------------------------------------------------------------------------------------------------
 
   screen(p: THREE.Vector3): THREE.Vector2 {
-    const rect = this.dom.getBoundingClientRect();
-    const n = p.clone().project(this.camera());
-    return new THREE.Vector2(((n.x + 1) / 2) * rect.width + rect.left, ((1 - n.y) / 2) * rect.height + rect.top);
+    return screenPoint(p, this.camera(), this.dom);
   }
 
   tipPoint(item: Item): THREE.Vector3 {
