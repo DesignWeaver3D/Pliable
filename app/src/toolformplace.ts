@@ -90,10 +90,10 @@ function pivotPicks(f: FormParts) {
       ["px", "py", "pz"].forEach((name, i) => (inputs[name].value = fieldText(showNumber(point ? point[i] : 0, 4))));
     };
     const pickDestination = async () => {
-      const point = await f.host.pickPoint!();
-      if (!point || !f.isOpen()) return;
       const v = vector.map((n) => fieldNumber(inputs[n]) ?? 0) as unknown as Vec3;
       const from = moveFrom(base, pivots ? (f.host.gizmoCenter?.() as unknown as Vec3 | null | undefined) ?? null : null, v);
+      const point = await f.host.pickPoint!({ from: [from[0], from[1], from[2]] }); // the marker and guide line of the base show only while this pick is armed
+      if (!point || !f.isOpen()) return;
       moveVector(from, [point[0], point[1], point[2]]).forEach((c, i) => (inputs[vector[i]].value = fieldText(showNumber(c, 4))));
       f.preview(0);
     };
@@ -107,7 +107,6 @@ function pivotPicks(f: FormParts) {
       if (!point || !f.isOpen()) return; // one click: the pick ends here, nothing waits for a destination
       base = [point[0], point[1], point[2]];
       setPivot(base);
-      f.host.showBase?.(point);
       show();
       clear.style.display = "";
       f.preview(0);
@@ -119,7 +118,6 @@ function pivotPicks(f: FormParts) {
     clear.addEventListener("click", () => {
       base = null;
       setPivot(null);
-      f.host.showBase?.(null);
       show();
       clear.style.display = "none";
       f.preview(0);
