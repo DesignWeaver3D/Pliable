@@ -241,7 +241,7 @@ export class Manipulator {
       group.scale.setScalar(size);
       const length = arrowLength(info);
       if (length !== ARROW_LENGTHS.plain) layOutArrow(item.tip, item.arm, new THREE.Vector3(...info.direction), length); // the long arrows: move and push/pull
-      const hot = item === this.hot || item === this.active?.item || (isScaleCube(info) && this.scaleSelection.has(info.param)); // the picked scale cubes stay lit
+      const hot = item === this.hot || item === this.active?.item || (isScaleCube(info) && !info.together && this.scaleSelection.has(info.param)); // the picked scale cubes stay lit
       const colors = handleColors(info);
       const color = hot ? colors.hot : isPushPullArrow(info) && this.pushPullRest !== null ? this.pushPullRest : colors.rest;
       (item.tip.material as THREE.MeshBasicMaterial).color.setHex(color);
