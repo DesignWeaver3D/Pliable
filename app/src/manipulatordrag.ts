@@ -5,12 +5,22 @@ import { planePoint } from "./gridgrip.ts";
 import { ARM_PX, handleValue, snapValue, linkedValues, travelFor, typedTravel, typedStep, lineParam } from "./handlemath.ts";
 import { dragParam } from "./bandslider.ts";
 import { pieAngleAt } from "./piegizmo.ts";
+import { angleAboutAxis, rayPlanePoint } from "./gizmorotate.ts";
 import { escapeAction } from "./gizmolabel.ts";
+import { isScaleCube, togetherValues } from "./gizmoscale.ts";
 import { gridKey, gridStart, moveGrid } from "./manipulatorgrid.ts";
 import type { Manipulator } from "./manipulator.ts";
 
 /** The part of the Manipulator this file uses. */
-export type HandleDragContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "screen" | "tipPoint">;
+export type HandleDragContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "scaleSelection" | "screen" | "syncScaleGrip" | "tipPoint">;
+
+/** The linked parameters a drag of `item` to `travel` changes: its own links, and for a scale cube the other picked cubes, by the same ratio. */
+function linkedFor(manip: HandleDragContext, item: Active["item"], travel: number): Record<string, number> {
+  const own = linkedValues(item.info, travel);
+  if (!isScaleCube(item.info)) return own;
+  const cubes = manip.items.filter((i) => isScaleCube(i.info) && !i.info.together).map((i) => i.info);
+  return { ...own, ...togetherValues(item.info, handleValue(item.info, travel), cubes) };
+}
 
 /** Starts dragging the handle under the pointer; returns whether one was hit. */
 export function handleDown(manip: HandleDragContext, e: PointerEvent): boolean {
@@ -23,6 +33,21 @@ export function handleDown(manip: HandleDragContext, e: PointerEvent): boolean {
   const tip = manip.tipPoint(item);
   const axisPx = manip.screen(tip.clone().addScaledVector(dir, manip.pixelSizeAt(tip) * ARM_PX)).sub(manip.screen(tip));
   manip.active = { item, t0: t0 - item.travel, x: e.clientX, y: e.clientY, axisPx, travel0: item.travel, moved: false, typed: null, negative: false };
+  const { info } = item;
+  if (isScaleCube(info) && !info.together) {
+    // Shift or Ctrl+click picks a cube too (two picked cubes get a grip that scales them together, see gizmoscale.ts); a plain press on a cube outside the picked ones starts over with that cube alone.
+    const additive = e.shiftKey || e.ctrlKey || e.metaKey;
+    if (additive) manip.scaleSelection.click(info.param, true);
+    else manip.scaleSelection.press(info.param, false);
+    manip.syncScaleGrip();
+  }
+  if (info.span && info.ring && info.axis) {
+    // A turn arc: the drag follows the pointer's true angle about the axis, measured from where the arc was grabbed.
+    const centre = new THREE.Vector3(info.ring[0], info.ring[1], info.ring[2]);
+    const axis = new THREE.Vector3(...info.axis).normalize();
+    const grab = rayPlanePoint(centre, axis, ray.origin, ray.direction);
+    if (grab && grab.distanceTo(centre) > 1e-9) manip.active.turn = { start: grab.sub(centre), value0: handleValue(info, item.travel) };
+  }
   if (item.info.plane) {
     const [u, v] = item.info.plane;
     const p = planePoint(ray.origin.toArray(), ray.direction.toArray(), item.info.anchor, u, v);
@@ -40,6 +65,11 @@ export function travelAt(manip: HandleDragContext, a: Active, e: { clientX: numb
   if (info.pie) {
     const degrees = pieAngleAt(info, ray.origin, ray.direction, handleValue(info, a.item.travel));
     if (degrees !== null) return travelFor(info, degrees);
+  }
+  if (a.turn && info.ring && info.axis) {
+    const centre = new THREE.Vector3(info.ring[0], info.ring[1], info.ring[2]);
+    const turned = angleAboutAxis(centre, new THREE.Vector3(...info.axis).normalize(), a.turn.start, ray.origin, ray.direction, handleValue(info, a.item.travel) - a.turn.value0);
+    if (turned !== null) return travelFor(info, a.turn.value0 + turned);
   }
   const t = lineParam(new THREE.Vector3(...info.anchor), new THREE.Vector3(...info.direction), ray.origin, ray.direction);
   if (t !== null) return t - a.t0;
@@ -63,7 +93,7 @@ export function handleMove(manip: HandleDragContext, e: PointerEvent) {
   a.moved = true;
   const value = snapValue(handleValue(a.item.info, travelAt(manip, a, e)), a.item.info.snaps);
   a.item.travel = travelFor(a.item.info, value);
-  manip.onDrag(a.item.info.param, dragParam(a.item.info, a.item.travel), "move", e.clientX, e.clientY, linkedValues(a.item.info, a.item.travel));
+  manip.onDrag(a.item.info.param, dragParam(a.item.info, a.item.travel), "move", e.clientX, e.clientY, linkedFor(manip, a.item, a.item.travel));
 }
 
 /** Keyboard entry for the handle being dragged: digits, "." and "-" start typing at once, Backspace edits, Enter
@@ -106,7 +136,7 @@ export function handleKey(manip: HandleDragContext, e: { key: string }): boolean
 export function setTravel(manip: HandleDragContext, a: Active, travel: number) {
   a.item.travel = travel;
   const { info } = a.item;
-  manip.onDrag(info.param, dragParam(info, travel), "move", a.lastX ?? a.x, a.lastY ?? a.y, linkedValues(info, travel));
+  manip.onDrag(info.param, dragParam(info, travel), "move", a.lastX ?? a.x, a.lastY ?? a.y, linkedFor(manip, a.item, travel));
 }
 
 /** Ends the drag as if the pointer was released (a typed value is committed). */
@@ -132,7 +162,7 @@ export function cancelHandle(manip: HandleDragContext) {
     if (a.moved) manip.onDrag(info.param, start.columns, "cancel", a.lastX ?? a.x, a.lastY ?? a.y, rowsParam ? { [rowsParam]: start.rows } : {});
     return;
   }
-  if (a.moved) manip.onDrag(info.param, dragParam(info, a.travel0), "cancel", a.lastX ?? a.x, a.lastY ?? a.y, linkedValues(info, a.travel0));
+  if (a.moved) manip.onDrag(info.param, dragParam(info, a.travel0), "cancel", a.lastX ?? a.x, a.lastY ?? a.y, linkedFor(manip, a.item, a.travel0));
 }
 
 export function handleUp(manip: HandleDragContext, e: PointerEvent) {
@@ -160,5 +190,5 @@ export function releaseHandle(manip: HandleDragContext, a: Active, x: number, y:
     if (a.moved && now) manip.onDrag(info.param, now.columns, "end", e.clientX, e.clientY, rowsParam ? { [rowsParam]: now.rows } : {});
     return;
   }
-  if (a.moved) manip.onDrag(info.param, dragParam(info, travel), "end", e.clientX, e.clientY, linkedValues(info, travel));
+  if (a.moved) manip.onDrag(info.param, dragParam(info, travel), "end", e.clientX, e.clientY, linkedFor(manip, a.item, travel));
 }

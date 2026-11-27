@@ -8,6 +8,13 @@ export function moveVector(base: Vec3, destination: Vec3): [number, number, numb
   return [destination[0] - base[0], destination[1] - base[1], destination[2] - base[2]];
 }
 
+/** Where a destination pick moves from: the picked base point; else, for a tool with a pivot, the gizmo's own center (the body's center, as it stands before the typed move); else the origin. */
+export function moveFrom(picked: Vec3 | null, gizmo: Vec3 | null, move: Vec3): Vec3 {
+  if (picked) return picked;
+  if (gizmo) return [gizmo[0] - move[0], gizmo[1] - move[1], gizmo[2] - move[2]];
+  return [0, 0, 0];
+}
+
 /** The placement point (origin) that puts the anchor at `destination`, given the anchor's offset from the origin. */
 export function originFor(destination: Vec3, offset: Vec3): [number, number, number] {
   return [destination[0] - offset[0], destination[1] - offset[1], destination[2] - offset[2]];

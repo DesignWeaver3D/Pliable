@@ -3,6 +3,8 @@ import { installTimingLog } from "./devtimingpage.ts";
 import { leavePromptDisabled } from "./leaveprompt.ts";
 import * as THREE from "three";
 import { moveHandlesAt } from "./placepick.ts";
+import { applyToVisible } from "./applyto.ts";
+import { AltCopyToggle, altCopyApplies } from "./altcopy.ts";
 import { bodyCentres, movedBodies } from "./slide.ts";
 import { PointPicker, ReferenceView } from "./reference.ts";
 import { installAlphaUi, showDiagnostics, showLaunchNotice, showMessage } from "./alpha.ts";
@@ -148,6 +150,8 @@ const syncSeeThrough = () => {
   seeThroughButton.setAttribute("aria-pressed", String(settings.seeThrough));
   seeThroughButton.title = `See-through ${settings.seeThrough ? "on" : "off"} (${keys.keymap.hint("display.seeThrough") || "X"}): faces transparent, hidden edges and faces can be picked`;
 };
+viewport.manipulator.setScaleShown(settings.showScaleCubes);
+onSettingsChange(() => viewport.manipulator.setScaleShown(settings.showScaleCubes)); // the panel button of Move/Rotate/Scale
 onSettingsChange(syncSeeThrough); // first call after the key router exists, below
 const axesButton = $("axes");
 axesButton.prepend(uiIcon("axes"));
@@ -190,6 +194,7 @@ const chips = $("chips");
 // The hint line and the tip stand above the chips instead of on top of them.
 new ResizeObserver(() => document.documentElement.style.setProperty("--chips-h", `${chips.offsetHeight}px`)).observe(chips);
 function renderChips() {
+  toolPanel.selectionChanged();
   chipsRender({
     chips, viewport, tool: chipTool, changed: () => {
       renderToolbar();
@@ -255,6 +260,8 @@ function setChosenSketch(id: number | null) {
 }
 /** The kept sketch the open Move/Rotate form is moving (its plane moves, see sketchmove.py); null for a body move. */
 let sketchMove: number | null = null;
+/** "Alt: copy on" or "Alt: copy off", kept on the status line while the tool stays open (altcopy.ts). */
+let altCopyNote = "";
 
 /** Open Move/Rotate for a sketch: the region pick that led here is taken out of the model first, then the same arrows and rings move the sketch. */
 async function openSketchMove(tool: ToolInfo, id: number, surface: Surface) {
@@ -272,7 +279,7 @@ async function runSketchMovePreview(values: Record<string, ParamValue>) {
   try {
     const reply = await core.request<{ plane: PlaneData; handles: HandleInfo[] }>("sketch_move", { sketch_id: id, params: values });
     if (!toolPanel.isOpen || seq !== formPreviewSeq || sketchMove !== id) return; // closed or a newer preview was asked for
-    keptSketches.previewPlane(id, reply.plane);
+    keptSketches.previewPlane(id, reply.plane, (values.copy as number) >= 0.5); // Apply to Copy previews the copy and leaves the original
     viewport.manipulator.setHandles(moveHandlesAt(reply.handles, toolPanel.basePosition()));
     status.classList.remove("error");
   } catch (e) {
@@ -1234,7 +1241,7 @@ async function runPreview(tool: ToolInfo, values: Record<string, ParamValue>, ed
     ((window as any).__perf ??= []).push({ sinceEvent: t0 - lastDragEvent, roundTrip: t1 - t0, show: performance.now() - t1, timings: mesh.header.timings, tris: mesh.indices.length / 3 });
     viewport.manipulator.setHandles(moveHandlesAt(mesh.header.handles ?? [], toolPanel.basePosition()));
     status.classList.remove("error");
-    status.textContent = mesh.header.notice ?? `${tool.label}: preview`; // the notice (what the result changed) is worth more than the plain label
+    status.textContent = (mesh.header.notice ?? `${tool.label}: preview`) + (altCopyNote ? ` | ${altCopyNote}` : ""); // the notice (what the result changed) is worth more than the plain label; the Alt copy state stays on the line
   } catch (e) {
     if (seq !== formPreviewSeq) return;
     status.textContent = (e as Error).message;
@@ -1286,6 +1293,9 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     }
   },
   tools: () => listedTools(),
+  gizmoCenter: () => viewport.manipulator.items.find((i) => i.info.param === "dx")?.info.anchor ?? null,
+  applyToAvailable: () => applyToVisible(app.currentSels, movableSketch() !== null, bodyList.order.length),
+  scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),
   startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
@@ -1304,7 +1314,11 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
       const id = sketchMove;
       sketchMove = null;
       try {
-        setCommitted(await core.request<MeshData>("sketch_move", { sketch_id: id, params: values, commit: true }), false);
+        const mesh = await core.request<MeshData>("sketch_move", { sketch_id: id, params: values, commit: true });
+        keptSketches.previewPlane(id, null);
+        setCommitted(mesh, false);
+        const copied = (mesh.header as { sketchId?: number }).sketchId;
+        if (copied !== undefined) pickRow({ list: "sketch", id: copied }); // a copy is what is selected afterwards
         usage.record(tool.id, "commit");
       } catch (e) {
         usage.record(tool.id, "error");
@@ -1449,6 +1463,8 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   changed: () => {
     if (toolPanel.isOpen) pushPullCard.close(); // another tool's form takes the card's place
     if (!toolPanel.isOpen) {
+      altCopyNote = "";
+      pointPicker.cancel(); // a point pick the closed form was waiting for (Apply during Pick destination point) must not stay armed
       viewport.manipulator.clear();
       void refreshSelectionHandles(); // back to the selection's own handles
     }
@@ -1483,6 +1499,25 @@ let lastDragEvent = 0;
 // The value arrow of the selection's drag tool (push/pull's) starts the same drag as pressing the face: measure pick, typed value, Shift.
 viewport.handleStartsItemDrag = (info) =>
   !toolPanel.isOpen && selectionHandleTool?.id === "push_pull" && !info.toggle && info.param === dragParam(selectionHandleTool);
+// A bare tap of Alt switches Apply to: Copy on and the next tap off, before or during a Move/Rotate/Scale gizmo drag or while a value is typed on it (altcopy.ts).
+const altCopy = new AltCopyToggle({
+  applies: () => altCopyApplies(toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false),
+  current: () => toolPanel.applyToCopy,
+  set: (copy) => toolPanel.setApplyTo(copy), // what is on at release (or when the typed value is confirmed) stays until the tool applies or closes
+  say: (text) => {
+    altCopyNote = text;
+    status.classList.remove("error");
+    status.textContent = text;
+  },
+});
+window.addEventListener("keydown", (e) => {
+  if (altCopy.keyDown(e.key, e.repeat)) e.preventDefault(); // a bare Alt must not open the browser's menu
+}, true);
+window.addEventListener("keyup", (e) => {
+  if (altCopy.keyUp(e.key)) e.preventDefault(); // Alone, Alt types nothing, so a focused field does not matter
+}, true);
+window.addEventListener("pointerdown", () => altCopy.spoil(), true); // Alt+click is a modifier, not a tap
+window.addEventListener("wheel", () => altCopy.spoil(), true);
 viewport.manipulator.onDrag = (param, value, phase, x, y, linked) => {
   lastDragEvent = performance.now();
   if (sketch.onPlaneDrag(param, value, phase)) return; // a sketch's plane gizmo

@@ -9,6 +9,8 @@ export interface InteractReport {
 }
 
 export const INTERACT_LABELS: Record<Interact, string> = { this: "This body", others: "Other bodies" };
+/** Tools whose form never shows the control although the shared control would otherwise draw (a move never merges, so Move/Rotate/Scale has no "This body / Other bodies" choice). */
+export const NO_INTERACTION_CHOICE: ReadonlySet<string> = new Set(["move_body"]);
 export const INTERACT_TITLE = "Other bodies: also merge into and cut visible bodies the change touches. Hidden and locked bodies are always skipped.";
 
 export class InteractionState {

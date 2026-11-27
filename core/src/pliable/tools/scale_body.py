@@ -68,8 +68,12 @@ class ScaleBody(Tool):
 def _scale_axes(shape, factors, centre):
     """`shape` scaled by a factor along each world axis about `centre`. A cylinder becomes an elliptical one, so the surfaces are
     rebuilt as splines (`BRepBuilderAPI_GTransform`); the result must be a valid shape."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy
     from OCP.BRepCheck import BRepCheck_Analyzer
 
+    # A body that was moved or turned is the same geometry placed by a location (see MoveBody); BRepBuilderAPI_GTransform mishandles a located shape and
+    # returns an invalid one, so the location is first baked into a copy of the geometry.
+    shape = BRepBuilderAPI_Copy(shape, True, False).Shape()
     matrix = gp_Mat(factors[0], 0, 0, 0, factors[1], 0, 0, 0, factors[2])
     about = gp_GTrsf()
     about.SetVectorialPart(matrix)

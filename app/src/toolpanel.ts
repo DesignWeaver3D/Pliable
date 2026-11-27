@@ -8,7 +8,7 @@ import { type AnchorInfo, type Vec3 } from "./placepick.ts";
 import { usage, type Surface } from "./usage.ts";
 import { roundValue } from "./precision.ts";
 import { fieldNumber, fieldText } from "./numberfield.ts";
-import { interaction } from "./interactionlogic.ts";
+import { interaction, NO_INTERACTION_CHOICE } from "./interactionlogic.ts";
 import { InteractionChoice } from "./interactionchoice.ts";
 import type { FormParts } from "./toolformparts.ts";
 import { paramRow } from "./toolformrows.ts";
@@ -17,6 +17,7 @@ import { axisPointPick, edgeAxisPicks } from "./toolformaxis.ts";
 import { planePicks } from "./toolformplane.ts";
 import { framePicks } from "./toolformframe.ts";
 import { scaleChoice } from "./toolformscale.ts";
+import { scaleCubes } from "./toolformmove.ts";
 
 /** A parameter value: a number, or for `per_edge` parameters one [start, end] radius pair per selected edge. */
 export type ParamValue = number | number[][];
@@ -60,6 +61,12 @@ export interface ToolPanelHost {
   anchors?(tool: ToolInfo, values: Record<string, ParamValue>): Promise<AnchorInfo[]>;
   /** Called before another tool's form replaces the open one: may ask what to do with it (an unapplied array). */
   settleOpenForm?(): Promise<void>;
+  /** Where the move arrows of the shown gizmo start (the body's center plus the move now), or null when no gizmo is shown. */
+  gizmoCenter?(): number[] | null;
+  /** Whether the open tool's selection can be scaled (not edges, not a sketch): Move/Rotate/Scale hides its scale fields and button when it cannot. */
+  scaleAvailable?(): boolean;
+  /** Whether the open tool's selection is whole bodies, so its Original or Copy choice shows (see applyto.ts). */
+  applyToAvailable?(): boolean;
   /** The open form changed (opened or closed). */
   changed?(): void;
   /** For a form opened as a card (openForm's `card`): the header drawn in place of the plain title, or null for none. */
@@ -81,6 +88,7 @@ export class ToolPanel {
   private editBody: number | undefined; // set while an existing primitive body is being edited (its id)
   private timer = 0;
   private inputs: Record<string, HTMLInputElement | HTMLSelectElement> = {};
+  private selectionListeners: (() => void)[] = []; // what the open form wants to know when the selection changes
   private rowOf: Record<string, HTMLElement> = {}; // the row of each field, so a card can hide those a switch makes unneeded
   /** Where the picked base point is now (the move arrows are drawn there); null until a base is picked. */
   private baseNow: (() => Vec3 | null) | null = null;
@@ -152,6 +160,25 @@ export class ToolPanel {
     return this.open !== null;
   }
 
+  /** Set the open form's Apply to choice from outside (Alt-drag on the gizmo): true is Copy. */
+  setApplyTo(copy: boolean) {
+    const input = this.inputs.copy;
+    if (!this.open || !input || (input.value === "1") === copy) return;
+    input.value = copy ? "1" : "0";
+    input.dispatchEvent(new Event("change")); // the buttons of the row light accordingly
+    this.schedulePreview(0); // the preview shows the copy or the original at once
+  }
+
+  /** The open form's Apply to choice (true: Copy). */
+  get applyToCopy(): boolean {
+    return this.inputs.copy?.value === "1";
+  }
+
+  /** The selection changed while a form is open: the parts of the form that follow it refresh (typed values stay). */
+  selectionChanged() {
+    if (this.open) for (const fn of this.selectionListeners) fn();
+  }
+
   /** The open form is a card that opened by itself on a selection (not a tool the user started). */
   get isCard(): boolean {
     return this.open !== null && this.card;
@@ -201,9 +228,11 @@ export class ToolPanel {
     title.textContent = editBody === undefined ? tool.label : `Edit ${tool.label.replace(/^Add /, "").toLowerCase()}`;
     const pairInputs: Record<string, HTMLInputElement[][]> = {};
     const rowOf: Record<string, HTMLElement> = {};
+    this.selectionListeners = [];
     const buttons = document.createElement("div");
     const parts: FormParts = {
       tool, host: this.host, initial, card, inputs, pairInputs, rowOf, title, buttons, baseNow: null,
+      onSelection: (fn) => this.selectionListeners.push(fn),
       isOpen: () => this.open === tool,
       anyOpen: () => this.open !== null,
       preview: (delay) => this.schedulePreview(delay),
@@ -232,6 +261,7 @@ export class ToolPanel {
     interaction.setReport(null); // a new tool: the last tool's setting no longer applies
     const choice = new InteractionChoice(() => this.schedulePreview(0));
     choice.setTool(tool.interaction);
+    if (NO_INTERACTION_CHOICE.has(tool.id)) choice.el.style.display = "none"; // see interactionlogic.ts
     this.formEl.replaceChildren(header ?? title, ...rows, choice.el, buttons);
     placementPicks(parts);
     moveVectorPicks(parts);
@@ -240,6 +270,7 @@ export class ToolPanel {
     planePicks(parts);
     framePicks(parts);
     scaleChoice(parts);
+    scaleCubes(parts);
     this.baseNow = parts.baseNow;
     this.formEl.hidden = false;
     this.inputs = inputs;

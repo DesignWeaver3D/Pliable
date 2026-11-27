@@ -170,9 +170,9 @@ class Document:
         state = body_ids.carry(prev, self.current.shape, shape, kind, ordered, names)
         return recipes.settle(prev, state, shape, **(change or {"cause": "a later change"}))
 
-    def preview(self, shape: TopoDS_Shape, kind: str = body_ids.DEFAULT_KIND, ordered: bool = False, change: dict | None = None) -> Topology:
+    def preview(self, shape: TopoDS_Shape, kind: str = body_ids.DEFAULT_KIND, ordered: bool = False, change: dict | None = None, names: list | None = None) -> Topology:
         """A topology for a result that is not committed; its bodies are matched like a commit's, nothing is recorded."""
-        return Topology(shape, self._bodies_for(shape, kind, ordered, None, change))
+        return Topology(shape, self._bodies_for(shape, kind, ordered, names, change))
 
     def commit(self, shape: TopoDS_Shape, kind: str = body_ids.DEFAULT_KIND, ordered: bool = False, names: list | None = None, change: dict | None = None, sketches: list[dict] | None = None) -> Topology:
         """Add a state for `shape`; the bodies of the current state are carried over to it (see bodies.py).

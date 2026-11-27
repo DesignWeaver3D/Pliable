@@ -55,6 +55,8 @@ class OpResult:
     notice: str | None = None
     # True when the model the operation ends in is merged throughout (see mergescope.py); set by the tools that say so.
     merged: bool = False
+    # Whole-body tools run as "Copy": the new solids and the index of the solid each is a copy of, so the new bodies are named like Duplicate names them (see handlers/tools.py).
+    copies: list = field(default_factory=list)
 
 
 def _follow(history_op, shapes: list[TopoDS_Shape]) -> list[TopoDS_Shape]:

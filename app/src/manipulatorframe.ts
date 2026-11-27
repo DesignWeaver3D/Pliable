@@ -6,14 +6,14 @@ import type { Item, Manipulator } from "./manipulator.ts";
 import { formatValue, handleValue, refitRing, typedShown } from "./handlemath.ts";
 import { piePoint } from "./piegizmo.ts";
 import { gridStart } from "./manipulatorgrid.ts";
-import { ARC_RADIUS_PX, AXIS_DOT_PX, LABEL_TYPING_OUTLINE, RING_VIEW_FRACTION } from "./gizmostyle.ts";
+import { TURN_ARC_RADIUS_PX, ARC_RADIUS_PX, AXIS_DOT_PX, LABEL_TYPING_OUTLINE, RING_VIEW_FRACTION } from "./gizmostyle.ts";
 
 /** A rotation ring is a fixed share of the view's short side (an arc, a fixed pixel radius), whatever the zoom; the grip stays on it. */
 export function refitRotationRing(manip: Pick<Manipulator, "pixelSizeAt">, item: Item, rect: { width: number; height: number }) {
   const declared = item.declared!;
   const [cx, cy, cz] = declared.ring!;
   const centre = new THREE.Vector3(cx, cy, cz);
-  const radius = declared.arc ? manip.pixelSizeAt(centre) * ARC_RADIUS_PX : (manip.pixelSizeAt(centre) * Math.min(rect.width, rect.height) * RING_VIEW_FRACTION) / 2;
+  const radius = declared.arc ? manip.pixelSizeAt(centre) * (declared.span ? TURN_ARC_RADIUS_PX : ARC_RADIUS_PX) : (manip.pixelSizeAt(centre) * Math.min(rect.width, rect.height) * RING_VIEW_FRACTION) / 2;
   if (radius > 0) {
     const fit = refitRing(declared.ring!, declared.anchor, declared.scale, radius);
     item.info.ring = fit.ring as typeof item.info.ring;
