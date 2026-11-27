@@ -103,7 +103,6 @@ A prioritised list from the workflow comparison. Sizes: S under half a session, 
 6. A boolean choice built into the tools that make volume (extrude, revolve, sweep, loft, push/pull). M. Not built.
 7. A failure cue on the model: highlight the faces or edges the kernel names when an operation fails, beside the red status. M. Not built.
 8. Axis lock keys (X, Y, Z) and free direction for move and array tools. L. Shares work with the planned one push/pull path and array gizmos rows in progress.md.
-9. Up To and Full Pull: push or pull until a chosen face or plane. M. Not built (no code found).
 10. Fillets: tangent chain on by default and a warning when a large radius is applied before a small one. S to M. Not built.
 11. Edit a pattern from one of its members (count, spacing). Needs a light pattern record; see "Stored recipes and arrays". Long term.
 12. Modifier bundles on drag (Shift, Alt, Ctrl variations) once chips exist. S. This is the same topic as the mouse-modifier shortcuts in the planned one push/pull path row.
@@ -122,7 +121,6 @@ A prioritised list from the workflow comparison. Sizes: S under half a session, 
 
 Most of the sketch parity list is built (conflict naming, free-point colouring, collinear, lock, point to line distance, reference dimensions, edit selection, slot, three-point arcs and circles, check sketch, kept sketches). What the notes list that is not built or is parked:
 
-- **Sketch on the view plane** ("sketch on screen": a plane square to the camera). Cheap, needs no model geometry. Not built.
 - **Plane tangent to a surface, plane square to a curve.** Parked; edge-normal planes are done.
 - **A second solver** for full ellipse and spline shape constraints. The notes recommend keeping the current solver and giving ellipses and splines endpoint constraints only; evaluate the other solver on a test set before any switch. Parked.
 - **Control-point splines with weights and knots, hyperbola and parabola arcs.** Parked.
