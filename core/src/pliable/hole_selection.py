@@ -5,24 +5,20 @@ from OCP.BRepTools import BRepTools
 from OCP.GeomAbs import GeomAbs_Cylinder
 
 from .hole_bore import bore_wall
-from .holes import FULL_TURN, find_hole
+from .feature_finder import find_feature
+from .holes import FULL_TURN
 from .ops import OperationError, planar_normal
-from .shared.hole_groups import Hole
 
 
 def _hole_faces(topology, face_id: int | None, edge_id: int | None) -> tuple[int, ...] | None:
     """The faces of the hole that a face or rim edge belongs to, or None when it is not part of a round hole."""
-    try:
-        return tuple(sorted(find_hole(topology, face_id=face_id, edge_id=edge_id, reach=False).faces))
-    except OperationError:
-        return None
+    found = find_feature(topology, face_id=face_id, edge_id=edge_id, reach=False)
+    return tuple(found.faces) if found is not None and not found.is_boss else None
 
 
 def _is_boss_wall(topology, face_id: int) -> bool:
-    try:
-        return BRepAdaptor_Surface(topology.face(face_id)).GetType() == GeomAbs_Cylinder and Hole.of(topology, face_id).boss
-    except OperationError:
-        return False
+    found = find_feature(topology, face_id=face_id, reach=False) if BRepAdaptor_Surface(topology.face(face_id)).GetType() == GeomAbs_Cylinder else None
+    return found is not None and found.is_boss
 
 
 def _whole_wall(topology, faces: tuple[int, ...]) -> int | None:

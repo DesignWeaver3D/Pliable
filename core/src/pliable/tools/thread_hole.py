@@ -9,7 +9,8 @@ from OCP.GeomAbs import GeomAbs_Cylinder
 from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Vec
 
 from ..hole_bore import bore_wall
-from ..holes import find_hole, NOT_ROUND, _inward
+from ..feature_finder import require_hole
+from ..holes import NOT_ROUND, _inward
 from ..ops import _contains, OperationError, solids_of
 from ..shared.solids import _compound, _volume, finish
 from ..tools import Accepts, Param, register, Tool
@@ -44,7 +45,7 @@ class ThreadHole(Tool):
         """(low, high): whether the hole is open at the wall's low and high end along the axis. A through hole is open at both; a blind hole
         only where it starts; a wall that is not part of a hole counts as open at both ends."""
         try:
-            info = find_hole(topology, face_id=topology.face_id(face), reach=False)
+            info = require_hole(topology, face_id=topology.face_id(face), reach=False).info
         except OperationError:
             return True, True
         if info.through:
