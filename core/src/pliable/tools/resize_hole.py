@@ -1,7 +1,8 @@
 """The Resize hole / boss tool."""
 
 from ..ops import MIN_DISTANCE, OperationError, OpResult
-from ..shared.hole_groups import _CylinderFaces, _holes, apply_holes
+from ..feature_finder import selected_walls
+from ..shared.hole_groups import _CylinderFaces, apply_holes
 from ..shared.solids import finish
 from ..shared.hole_edit import _perpendicular
 from ..tools import Accepts, Param, register, round_handles
@@ -21,7 +22,7 @@ class ResizeHole(_CylinderFaces):
     def handles(self, topology, selection, values):
         # The same radius and diameter grips as Edit hole, on the first selected hole or boss at its opening; 0 shows the current size.
         try:
-            hole = _holes(topology, selection)[0]
+            hole = selected_walls(topology, selection)[0]
         except OperationError:
             return []
         axis = (hole.direction.X(), hole.direction.Y(), hole.direction.Z())
@@ -40,5 +41,5 @@ class ResizeHole(_CylinderFaces):
         shape = topology.shape
         if diameter < MIN_DISTANCE:
             return OpResult(shape, [topology.face(i) for i in selection.faces])
-        holes = _holes(topology, selection)
+        holes = selected_walls(topology, selection)
         return finish(apply_holes(shape, holes, [(diameter / 2, None)] * len(holes)))

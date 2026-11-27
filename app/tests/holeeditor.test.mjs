@@ -23,13 +23,16 @@ test("one hole and a new hole are one form, several holes keep their sections", 
   assert.equal(sectionsFor("holes", 3)[0].tool, "resize_hole");
 });
 
-test("Fill follows the pick; the several-hole sections are as they were", () => {
+test("Remove is in every hole section list; the several-hole sections are as they were", () => {
   const ids = (pick) => sectionsFor("hole", 1, pick).map((s) => s.tool);
-  assert.deepEqual(ids("other"), ["hole_features", "hole_to_slot"]);
-  assert.deepEqual(ids("cylinder"), ["hole_features", "fill_hole", "hole_to_slot"]);
-  assert.deepEqual(ids("wall"), ["hole_features", "fill_hole", "hole_to_slot"]);
-  assert.deepEqual(sectionsFor("holes", 2).map((s) => s.tool), ["resize_hole", "move_hole", "align_holes", "fill_hole"]);
-  assert.deepEqual(sectionsFor("holes", 4).map((s) => s.tool), ["resize_hole", "move_hole", "align_holes", "distribute_holes", "fill_hole"]);
+  for (const pick of ["other", "cylinder", "wall"]) assert.deepEqual(ids(pick), ["hole_features", "remove_feature", "hole_to_slot"]);
+  assert.deepEqual(sectionsFor("holes", 2).map((s) => s.tool), ["resize_hole", "move_hole", "align_holes", "remove_feature"]);
+  assert.deepEqual(sectionsFor("holes", 4).map((s) => s.tool), ["resize_hole", "move_hole", "align_holes", "distribute_holes", "remove_feature"]);
+});
+
+test("the Boss Editor has one form for diameter and position, and Remove", () => {
+  assert.deepEqual(sectionsFor("boss", 1).map((s) => s.tool), ["edit_boss", "remove_feature"]);
+  assert.deepEqual(sectionsFor("boss", 3).map((s) => s.tool), ["edit_boss", "remove_feature"]);
 });
 
 test("one preset sets the size, the thread and the counterbore and countersink together, and switches nothing on", () => {

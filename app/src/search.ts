@@ -122,7 +122,7 @@ const TOOL_WORDS: [RegExp, string[]][] = [
   [/revolve|sweep|loft/, ["revolve", "sweep", "loft", "lathe", "spin"]],
   [/add_prism/, ["prism", "hexagon", "polygon", "hex", "pentagon", "octagon", "extruded polygon"]],
   [/add_/, ["add", "create", "new", "primitive", "make"]],
-  [/delete_face|unify|fill_hole|patch/, ["delete", "remove", "defeature", "heal", "repair"]],
+  [/delete_face|unify|fill_hole|remove_feature|patch/, ["delete", "remove", "defeature", "heal", "repair"]],
   [/^delete_face$/, ["remove fillet", "remove chamfer", "remove round"]],
   [/^unify$/, ["unify", "refine", "merge faces", "coplanar", "simplify"]],
   [/^patch_fill$/, ["patch fill", "patch_fill", "fill gap", "cap", "close gap", "surface"]],
@@ -134,6 +134,7 @@ const TOOL_WORDS: [RegExp, string[]][] = [
   [/^align_face$/, ["align face", "flush", "line up", "make flush", "coplanar", "level"]],
   [/^inset_face$/, ["inset", "inner outline", "offset edges", "border", "margin", "frame"]],
   [/^divide_face$/, ["divide face", "split face", "dividing line", "imprint", "score", "partition"]],
+  [/^hole_editor$|^boss_editor$/, ["resize", "resize hole", "resize boss", "move", "move hole", "move boss", "fill", "fill hole", "remove", "remove hole", "remove boss", "size", "diameter", "position"]], // the tools these editors took over are found by their old names
   [/^edit_void$/, ["edit cut", "pocket", "slot", "resize cut", "cut depth", "void"]],
 ];
 

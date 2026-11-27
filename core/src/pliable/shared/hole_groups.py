@@ -12,7 +12,6 @@ from OCP.gp import gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
 from ..holes import walls_on_axis
 from ..ops import MIN_DISTANCE, OperationError, OpResult
-from ..splitwalls import wall_chain
 from ..tools import Accepts, Param, Tool
 from .bodycut import cut_reachable_bodies
 from .faces import _PlanarFace, _plane_axes
@@ -37,23 +36,6 @@ class Hole:
         self.length = v1 - v0
         # The face's outward (material) normal points away from the axis for a boss, toward it for a hole.
         self.boss = face.Orientation() != TopAbs_REVERSED
-
-    @classmethod
-    def of(cls, topology, face_id: int) -> "Hole":
-        """The hole or boss of a wall face; one face of a wall that is split into several faces stands for the whole wall."""
-        return cls(topology.face(face_id), split=len(wall_chain(topology, face_id)) > 1)
-
-    @classmethod
-    def of_selection(cls, topology, selection) -> list["Hole"]:
-        """One hole per selected wall (two selected halves of one split wall give one hole)."""
-        seen: set[int] = set()
-        holes = []
-        for i in selection.faces:
-            if i in seen:
-                continue
-            seen.update(wall_chain(topology, i))
-            holes.append(cls.of(topology, i))
-        return holes
 
     def solid(self, radius: float | None = None, offset: gp_Vec | None = None) -> TopoDS_Shape:
         origin = self.origin.Translated(offset) if offset is not None else self.origin
@@ -85,10 +67,6 @@ def apply_holes(shape: TopoDS_Shape, holes: list["Hole"], moves: list[tuple[floa
             if solids:
                 shape = _combine(shape, _compound(solids), fuse=boss)
     return shape
-
-
-def _holes(topology, selection) -> list[Hole]:
-    return Hole.of_selection(topology, selection)
 
 
 class _CylinderFaces(Tool):

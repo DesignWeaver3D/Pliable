@@ -1,6 +1,7 @@
 """The Fill hole / remove boss tool."""
 
-from ..shared.hole_groups import _CylinderFaces, _holes, apply_holes
+from ..feature_finder import selected_walls
+from ..shared.hole_groups import _CylinderFaces, apply_holes
 from ..shared.solids import finish
 from ..tools import Accepts, register
 
@@ -14,4 +15,4 @@ class FillHole(_CylinderFaces):
     accepts = Accepts(faces=(1, None))
 
     def run(self, topology, selection, values, preview):
-        return finish(apply_holes(topology.shape, _holes(topology, selection)))
+        return finish(apply_holes(topology.shape, selected_walls(topology, selection)))

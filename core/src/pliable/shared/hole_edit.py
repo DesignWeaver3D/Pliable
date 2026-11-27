@@ -2,7 +2,8 @@
 
 import math
 
-from ..holes import find_hole, follow_cylinder, HoleInfo, NOT_ROUND
+from ..feature_finder import require_hole
+from ..holes import follow_cylinder, HoleInfo, NOT_ROUND
 from ..ops import OperationError
 from ..tools import Accepts, Tool
 
@@ -26,7 +27,7 @@ class _HoleTool(Tool):
         if len(selection.faces) + len(selection.edges) != 1:
             return False
         try:
-            find_hole(topology, reach=False, **_target(selection))
+            require_hole(topology, reach=False, **_target(selection))
         except OperationError:
             return False
         return True
@@ -37,7 +38,7 @@ class _HoleTool(Tool):
     def hole(self, topology, selection, reach: bool = True) -> HoleInfo:
         if len(selection.faces) + len(selection.edges) != 1:
             raise OperationError("Select one face of a hole, or the circle at its opening")
-        return find_hole(topology, reach=reach, **_target(selection))
+        return require_hole(topology, reach=reach, **_target(selection)).info
 
 
 SIZE_BY = ("Diameter", "Offset from hole")  # how a counterbore or countersink size is entered: its own diameter, or how far it reaches past the hole's wall

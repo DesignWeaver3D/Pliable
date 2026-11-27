@@ -34,7 +34,7 @@ from OCP.TopAbs import TopAbs_EDGE
 from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS, TopoDS_Face
 
-from .holes import find_hole
+from .feature_finder import require_hole
 from .measurebody import measure_body
 from .ops import OperationError, edge_outward_normal, planar_normal
 from .tools import Selection
@@ -88,7 +88,7 @@ def _hole_facts(topology: Topology | None, face_id: int | None = None, edge_id: 
     if topology is None:
         return None, []
     try:
-        hole = find_hole(topology, face_id=face_id, edge_id=edge_id)
+        hole = require_hole(topology, face_id=face_id, edge_id=edge_id).info
     except OperationError:
         return None, []
     rows = [_row("Hole", hole.kind), _row("Hole diameter", hole.diameter), _row("Hole depth", "through" if hole.through else hole.depth)]

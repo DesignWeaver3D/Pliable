@@ -5,7 +5,7 @@ import pytest
 from pliable.demos import load_demo
 from pliable.holes import find_hole
 from pliable.ops import OperationError
-from pliable.shared.hole_groups import Hole
+from pliable.feature_finder import wall_of
 from pliable.topology import Topology
 from test_features import run, volume
 from test_holes import top_face
@@ -39,7 +39,7 @@ def a_wall(topology):
     """The whole round wall of the 5 mm bore."""
     for i in range(topology.face_count):
         try:
-            if abs(Hole.of(topology, i).radius - 2.5) < 1e-6:
+            if abs(wall_of(topology, i).radius - 2.5) < 1e-6:
                 return i
         except OperationError:
             continue

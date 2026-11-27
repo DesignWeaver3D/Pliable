@@ -5,7 +5,8 @@ features still to place; then Thread hole on the bore), so the preview and the s
 
 from OCP.gp import gp_Vec
 
-from ..holes import find_hole, follow_cylinder, walls_on_axis
+from ..feature_finder import require_hole
+from ..holes import follow_cylinder, walls_on_axis
 from ..ops import OperationError, OpResult, planar_normal
 from ..shared.faces import _plane_axes
 from ..shared.hole_edit import _target
@@ -63,7 +64,7 @@ class HoleFeatures(Tool):
     def _existing(topology, selection, reach: bool):
         """The hole the one pick belongs to, or None when it is not part of a hole."""
         try:
-            return find_hole(topology, reach=reach, **_target(selection))
+            return require_hole(topology, reach=reach, **_target(selection)).info
         except OperationError:
             return None
 

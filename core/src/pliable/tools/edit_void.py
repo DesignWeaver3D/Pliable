@@ -2,7 +2,7 @@
 
 from OCP.gp import gp_Vec
 
-from ..holes import find_hole
+from ..feature_finder import require_hole
 from ..ops import MIN_DISTANCE, OperationError, OpResult
 from ..shared.hole_edit import CLEARANCE
 from ..shared.solids import finish
@@ -30,7 +30,7 @@ class EditVoid(Tool):
         if len(selection.faces) != 1:
             return False
         try:
-            find_hole(topology, reach=False, face_id=selection.faces[0])
+            require_hole(topology, reach=False, face_id=selection.faces[0])
             return False  # a round hole has its own tool
         except OperationError:
             pass

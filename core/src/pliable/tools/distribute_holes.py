@@ -1,6 +1,7 @@
 """The Distribute holes / bosses tool."""
 
-from ..shared.hole_groups import _HoleGroup, _holes
+from ..feature_finder import selected_walls
+from ..shared.hole_groups import _HoleGroup
 from ..tools import Accepts, Param, register
 
 
@@ -16,7 +17,7 @@ class DistributeHoles(_HoleGroup):
 
     def run(self, topology, selection, values, preview):
         axis = self._axis(values)
-        holes = _holes(topology, selection)
+        holes = selected_walls(topology, selection)
         centres = [self._centre(h, axis) for h in holes]
         order = sorted(range(len(holes)), key=lambda i: centres[i])
         first, last = centres[order[0]], centres[order[-1]]

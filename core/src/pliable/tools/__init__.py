@@ -11,6 +11,8 @@ from . import push_pull_surface  # noqa: F401
 from . import fillet_chamfer  # noqa: F401
 from . import delete_face  # noqa: F401
 from . import fill_hole  # noqa: F401
+from . import remove_feature  # noqa: F401
+from . import edit_boss  # noqa: F401
 from . import resize_hole  # noqa: F401
 from . import move_hole  # noqa: F401
 from . import add_hole  # noqa: F401
