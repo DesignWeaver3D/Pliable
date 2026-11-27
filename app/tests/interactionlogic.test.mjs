@@ -59,6 +59,6 @@ test("the control shows only for tools with an interaction default (Move/Rotate/
 test("every text of the control is in one table and the values stay this/others", async () => {
   const { INTERACT_HEADING, INTERACT_LABELS, INTERACT_TITLE } = await import("../src/interactionlogic.ts");
   assert.equal(INTERACT_HEADING, "Overlapping bodies");
-  assert.deepEqual(INTERACT_LABELS, { this: "Leave alone", others: "Merge or cut" });
-  assert.match(INTERACT_TITLE, /^Merge into or cut the visible, unlocked bodies this result overlaps/);
+  assert.deepEqual(INTERACT_LABELS, { this: "Ignore", others: "Include" });
+  assert.match(INTERACT_TITLE, /^Include: the result is added to or subtracted from the visible, unlocked bodies it overlaps. Ignore: it only affects its own body/);
 });

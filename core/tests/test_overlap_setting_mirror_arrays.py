@@ -1,5 +1,5 @@
-"""Mirror and the array tools take the body interaction setting: the default ("others", Merge or cut) fuses the copies into every open body they overlap;
-"this" (Leave alone) fuses them only into the body they come from. Hidden and locked bodies are skipped both ways."""
+"""Mirror and the array tools take the body interaction setting: the default ("others", Include) fuses the copies into every open body they overlap;
+"this" (Ignore) fuses them only into the body they come from. Hidden and locked bodies are skipped both ways."""
 import pytest
 
 from pliable.document import Document
