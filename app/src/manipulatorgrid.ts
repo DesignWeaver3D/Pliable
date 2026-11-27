@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
 import { gridCounts, gridShift, planePoint } from "./gridgrip.ts";
 import { TypedFields, typedCounts } from "./typedentry.ts";
+import { escapeAction } from "./gizmolabel.ts";
 import { cancelHandle, finishHandle } from "./manipulatordrag.ts";
 import type { Manipulator } from "./manipulator.ts";
 
@@ -47,7 +48,7 @@ export function gridKey(manip: HandleGridContext, a: Active, e: { key: string })
     return true;
   }
   if (e.key === "Escape") {
-    if (a.fields && !a.released) {
+    if (escapeAction(!!a.fields, !!a.released) === "mouse") {
       a.fields = null; // button still held: back to dragging
       a.typed = null;
       return true;
