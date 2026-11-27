@@ -1,19 +1,54 @@
-/** Alt-drag copy on the Move/Rotate/Scale gizmo: holding Alt as a drag of one of its handles starts makes the operation a Copy (the same as "Apply to: Copy").
- *  The rule only; manipulatordrag.ts reads Alt at the press, toolformmove.ts shows the Copy button lit, hints.ts says "Alt: copy". */
-import type { HandleInfo } from "./tools.ts";
+/** Alt copy on the Move/Rotate/Scale gizmo: a bare tap of Alt (the detection of Push/Pull's New body and the sketch construction toggle, sketchaltpress.ts) switches Copy on,
+ *  the next tap switches it off. It can be tapped before a gizmo drag, during it, or while a value is typed on the gizmo; what is on when the drag is released (or the value
+ *  confirmed) is what is applied. Alt held with a mouse press is not a tap. The rule only: main.ts feeds it the key and pointer events, toolformmove.ts lights the Copy button. */
+import { BareAltPress } from "./sketchaltpress.ts";
+import { keyNames } from "./platform.ts";
 
-/** The parameters of the handles of Move/Rotate/Scale: the arrows, the turn arcs, the scale cubes, the uniform cube (and the pair grip, which carries a cube's parameter). */
-export const GIZMO_PARAMS: readonly string[] = ["dx", "dy", "dz", "rx", "ry", "rz", "sx", "sy", "sz", "su"];
+/** The status line's words (Option on a Mac). */
+export const ALT_COPY_TEXT = { on: "Alt: copy on", off: "Alt: copy off" };
 
-export const ALT_COPY_HINT = { keys: "Alt", text: "copy" };
-
-/** Whether an Alt press on `handle` makes a copy: the open tool is Move/Rotate/Scale, the handle is one of its own, and the Apply to row is showing
- *  (whole-body selections or the whole one-body model: never edges, vertices or kept sketches). */
-export function altCopyApplies(handle: Pick<HandleInfo, "param"> | null | undefined, openToolId: string | null, applyToShown: boolean): boolean {
-  return !!handle && openToolId === "move_body" && applyToShown && GIZMO_PARAMS.includes(handle.param);
+/** Whether Alt taps toggle Copy now: Move/Rotate/Scale is the open tool and its Apply to row is showing (whole bodies, the whole one-body model or a kept sketch;
+ *  never edges or vertices, so never for a face-deforming move either). */
+export function altCopyApplies(openToolId: string | null, applyToShown: boolean): boolean {
+  return openToolId === "move_body" && applyToShown;
 }
 
-/** What Alt does at the start of a drag: copy, or nothing. It is read once, at the press: Alt pressed or let go later changes nothing. */
-export function altAtPress(altKey: boolean, applies: boolean): boolean {
-  return altKey && applies;
+/** What the page gives the toggle: whether it applies, the Apply to choice now (true is Copy), a way to set it (the row lights, the preview follows) and the status line. */
+export interface AltCopyHost {
+  applies(): boolean;
+  current(): boolean;
+  set(copy: boolean): void;
+  say(text: string): void;
+}
+
+export class AltCopyToggle {
+  private readonly press = new BareAltPress();
+  private readonly host: AltCopyHost;
+
+  constructor(host: AltCopyHost) {
+    this.host = host;
+  }
+
+  /** A key went down: true when the event is an Alt that is ours (the caller stops the browser's menu taking the focus). */
+  keyDown(key: string, repeat = false): boolean {
+    this.press.down(key, repeat);
+    return key === "Alt" && this.host.applies();
+  }
+
+  /** A pointer press or a wheel turn: an Alt held through it is a modifier, never a tap. */
+  spoil() {
+    this.press.spoil();
+  }
+
+  /** A key went up: a bare Alt press that ends here toggles Copy; returns whether the event is ours (the caller stops the menu). */
+  keyUp(key: string): boolean {
+    const bare = this.press.up(key);
+    if (key !== "Alt" || !this.host.applies()) return false;
+    if (bare) {
+      const copy = !this.host.current();
+      this.host.set(copy);
+      this.host.say(keyNames(copy ? ALT_COPY_TEXT.on : ALT_COPY_TEXT.off));
+    }
+    return true;
+  }
 }

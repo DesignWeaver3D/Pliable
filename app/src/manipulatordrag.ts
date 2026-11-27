@@ -8,12 +8,11 @@ import { pieAngleAt } from "./piegizmo.ts";
 import { angleAboutAxis, rayPlanePoint } from "./gizmorotate.ts";
 import { escapeAction } from "./gizmolabel.ts";
 import { isScaleCube, togetherValues } from "./gizmoscale.ts";
-import { altAtPress } from "./altcopy.ts";
 import { gridKey, gridStart, moveGrid } from "./manipulatorgrid.ts";
 import type { Manipulator } from "./manipulator.ts";
 
 /** The part of the Manipulator this file uses. */
-export type HandleDragContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "altCopy" | "scaleSelection" | "screen" | "syncScaleGrip" | "tipPoint">;
+export type HandleDragContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "scaleSelection" | "screen" | "syncScaleGrip" | "tipPoint">;
 
 /** The linked parameters a drag of `item` to `travel` changes: its own links, and for a scale cube the other picked cubes, by the same ratio. */
 function linkedFor(manip: HandleDragContext, item: Active["item"], travel: number): Record<string, number> {
@@ -35,7 +34,6 @@ export function handleDown(manip: HandleDragContext, e: PointerEvent): boolean {
   const axisPx = manip.screen(tip.clone().addScaledVector(dir, manip.pixelSizeAt(tip) * ARM_PX)).sub(manip.screen(tip));
   manip.active = { item, t0: t0 - item.travel, x: e.clientX, y: e.clientY, axisPx, travel0: item.travel, moved: false, typed: null, negative: false };
   const { info } = item;
-  if (altAtPress(e.altKey, !!manip.altCopy?.applies(info))) manip.altCopy!.start(); // Alt held as the drag starts: this operation is a Copy (read here only)
   if (isScaleCube(info) && !info.together) {
     // Shift or Ctrl+click picks a cube too (two picked cubes get a grip that scales them together, see gizmoscale.ts); a plain press on a cube outside the picked ones starts over with that cube alone.
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;

@@ -2,15 +2,12 @@
  *  dismissible first-use tips, and one switch that turns all hints off. The logic is plain so it can be tested. */
 
 import { keyNames } from "./platform.ts";
-import { ALT_COPY_HINT } from "./altcopy.ts";
 
 export interface HintContext {
   /** A tool drag or typed value entry is live. */
   dragging: boolean;
   sketch: boolean;
   hasSelection: boolean;
-  /** The pointer is on a Move/Rotate/Scale handle that an Alt press would make a copy of (altcopy.ts). */
-  gizmoCopy?: boolean;
 }
 
 export interface Modifiers {
@@ -38,8 +35,6 @@ export function hintItems(ctx: HintContext, mods: Modifiers, keyText: (id: strin
       { keys: "0-9", text: "type an exact value" },
       { keys: "Esc", text: "cancel" },
     ];
-  } else if (mods.alt && ctx.gizmoCopy) {
-    items = [{ keys: keyNames(ALT_COPY_HINT.keys), text: ALT_COPY_HINT.text }]; // "Alt: copy" (Option on a Mac)
   } else if (mods.ctrl) {
     items = [
       { keys: keyNames("Ctrl+click"), text: "add or remove from the selection" },

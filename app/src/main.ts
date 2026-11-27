@@ -4,7 +4,7 @@ import { leavePromptDisabled } from "./leaveprompt.ts";
 import * as THREE from "three";
 import { moveHandlesAt } from "./placepick.ts";
 import { applyToVisible } from "./applyto.ts";
-import { altCopyApplies } from "./altcopy.ts";
+import { AltCopyToggle, altCopyApplies } from "./altcopy.ts";
 import { bodyCentres, movedBodies } from "./slide.ts";
 import { PointPicker, ReferenceView } from "./reference.ts";
 import { installAlphaUi, showDiagnostics, showLaunchNotice, showMessage } from "./alpha.ts";
@@ -277,7 +277,7 @@ async function runSketchMovePreview(values: Record<string, ParamValue>) {
   try {
     const reply = await core.request<{ plane: PlaneData; handles: HandleInfo[] }>("sketch_move", { sketch_id: id, params: values });
     if (!toolPanel.isOpen || seq !== formPreviewSeq || sketchMove !== id) return; // closed or a newer preview was asked for
-    keptSketches.previewPlane(id, reply.plane);
+    keptSketches.previewPlane(id, reply.plane, (values.copy as number) >= 0.5); // Apply to Copy previews the copy and leaves the original
     viewport.manipulator.setHandles(moveHandlesAt(reply.handles, toolPanel.basePosition()));
     status.classList.remove("error");
   } catch (e) {
@@ -1138,7 +1138,7 @@ const sketchBar = new SketchBar({
 });
 const hintLine = new HintLine(
   $("viewport"),
-  () => ({ dragging: viewport.dragging || itemDrag.isDragging(), sketch: sketch.active, hasSelection: app.currentSels.length > 0, gizmoCopy: altCopyApplies(viewport.manipulator.hotInfo, toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false) }),
+  () => ({ dragging: viewport.dragging || itemDrag.isDragging(), sketch: sketch.active, hasSelection: app.currentSels.length > 0 }),
   (id) => keys.keymap.hint(id),
 );
 function renderSketchBar() {
@@ -1312,7 +1312,11 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
       const id = sketchMove;
       sketchMove = null;
       try {
-        setCommitted(await core.request<MeshData>("sketch_move", { sketch_id: id, params: values, commit: true }), false);
+        const mesh = await core.request<MeshData>("sketch_move", { sketch_id: id, params: values, commit: true });
+        keptSketches.previewPlane(id, null);
+        setCommitted(mesh, false);
+        const copied = (mesh.header as { sketchId?: number }).sketchId;
+        if (copied !== undefined) pickRow({ list: "sketch", id: copied }); // a copy is what is selected afterwards
         usage.record(tool.id, "commit");
       } catch (e) {
         usage.record(tool.id, "error");
@@ -1492,16 +1496,25 @@ let lastDragEvent = 0;
 // The value arrow of the selection's drag tool (push/pull's) starts the same drag as pressing the face: measure pick, typed value, Shift.
 viewport.handleStartsItemDrag = (info) =>
   !toolPanel.isOpen && selectionHandleTool?.id === "push_pull" && !info.toggle && info.param === dragParam(selectionHandleTool);
-viewport.manipulator.altCopy = {
-  applies: (info) => altCopyApplies(info, toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false),
-  start: () => toolPanel.setApplyTo(true), // stays until the tool applies or closes (the next opening starts on Original)
-};
-// A bare Alt over a Move/Rotate/Scale handle must not open the browser's menu (the press that follows may start an Alt-copy drag).
-for (const type of ["keydown", "keyup"] as const) {
-  window.addEventListener(type, (e) => {
-    if (e.key === "Alt" && altCopyApplies(viewport.manipulator.hotInfo ?? viewport.manipulator.dragInfo, toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false)) e.preventDefault();
-  });
-}
+// A bare tap of Alt switches Apply to: Copy on and the next tap off, before or during a Move/Rotate/Scale gizmo drag or while a value is typed on it (altcopy.ts).
+const altCopy = new AltCopyToggle({
+  applies: () => altCopyApplies(toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false),
+  current: () => toolPanel.applyToCopy,
+  set: (copy) => toolPanel.setApplyTo(copy), // what is on at release (or when the typed value is confirmed) stays until the tool applies or closes
+  say: (text) => {
+    status.classList.remove("error");
+    status.textContent = text;
+  },
+});
+const aloneTarget = (e: Event) => !(e.target as HTMLElement | null)?.closest?.("input, select, textarea");
+window.addEventListener("keydown", (e) => {
+  if (aloneTarget(e) && altCopy.keyDown(e.key, e.repeat)) e.preventDefault(); // a bare Alt must not open the browser's menu
+}, true);
+window.addEventListener("keyup", (e) => {
+  if (aloneTarget(e) && altCopy.keyUp(e.key)) e.preventDefault();
+}, true);
+window.addEventListener("pointerdown", () => altCopy.spoil(), true); // Alt+click is a modifier, not a tap
+window.addEventListener("wheel", () => altCopy.spoil(), true);
 viewport.manipulator.onDrag = (param, value, phase, x, y, linked) => {
   lastDragEvent = performance.now();
   if (sketch.onPlaneDrag(param, value, phase)) return; // a sketch's plane gizmo

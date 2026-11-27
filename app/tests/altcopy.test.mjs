@@ -1,74 +1,96 @@
-// Alt-drag copy on the Move/Rotate/Scale gizmo.
+// Alt copy on the Move/Rotate/Scale gizmo: a bare tap of Alt toggles Copy; Alt held with a mouse press is not a tap.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeView } from "./gizmoharness.mjs";
+import { AltCopyToggle, altCopyApplies, ALT_COPY_TEXT } from "../src/altcopy.ts";
 
-console.warn = () => {};
-const view = makeView();
-const { Manipulator } = await import("../src/manipulator.ts");
-const { altCopyApplies, altAtPress, GIZMO_PARAMS } = await import("../src/altcopy.ts");
-const { hintItems } = await import("../src/hints.ts");
-
-test("Alt copy applies only to Move/Rotate/Scale handles when the Apply to row shows", () => {
-  for (const param of GIZMO_PARAMS) assert.equal(altCopyApplies({ param }, "move_body", true), true, param);
-  assert.equal(altCopyApplies({ param: "dx" }, "move_body", false), false); // edges, vertices, kept sketches, several bodies and nothing selected
-  assert.equal(altCopyApplies({ param: "dx" }, "push_pull", true), false); // another tool
-  assert.equal(altCopyApplies({ param: "distance" }, "move_body", true), false); // not one of its handles
-  assert.equal(altCopyApplies(null, "move_body", true), false);
-  assert.equal(altCopyApplies({ param: "dx" }, null, true), false); // no tool open
-});
-
-test("Alt is read at the press only", () => {
-  assert.equal(altAtPress(true, true), true);
-  assert.equal(altAtPress(false, true), false); // not held as the drag starts
-  assert.equal(altAtPress(true, false), false);
-});
-
-const arrow = { param: "dx", label: "Move X", anchor: [0, 0, 0], direction: [1, 0, 0], scale: 1, min: null, max: null, toggle: false, unit: "mm", kind: "move", value: 0 };
-function build(applies) {
-  const m = new Manipulator(view.scene, () => view.camera, view.dom, view.pixelSizeAt);
-  m.onDrag = () => {};
-  const started = [];
-  m.altCopy = { applies: (info) => applies && altCopyApplies(info, "move_body", true), start: () => started.push(1) };
-  m.setHandles([arrow]);
-  m.update();
-  return { m, started };
-}
-const press = (p, altKey) => ({ clientX: p.x, clientY: p.y, button: 0, altKey });
-
-function grabPoint(m) {
-  const item = m.items[0];
-  const tip = m.tipPoint(item);
-  const far = tip.clone().set(tip.x + m.pixelSizeAt(tip) * 34 * 2.2, tip.y, tip.z); // on the arrowhead, 80 px from the anchor
-  return m.screen(far);
+function make(applies = true) {
+  const state = { copy: false, applies, said: [], sets: [] };
+  const toggle = new AltCopyToggle({
+    applies: () => state.applies,
+    current: () => state.copy,
+    set: (c) => ((state.copy = c), state.sets.push(c)),
+    say: (t) => state.said.push(t),
+  });
+  const tap = () => {
+    const down = toggle.keyDown("Alt");
+    const up = toggle.keyUp("Alt");
+    return [down, up];
+  };
+  return { state, toggle, tap };
 }
 
-test("a press with Alt on a gizmo handle starts a copy; a plain press does not", () => {
-  let { m, started } = build(true);
-  assert.ok(m.down(press(grabPoint(m), true)));
-  assert.equal(started.length, 1);
-  m.cancel();
-  ({ m, started } = build(true));
-  assert.ok(m.down(press(grabPoint(m), false)));
-  assert.equal(started.length, 0);
-  m.cancel();
+test("Alt copy applies only to Move/Rotate/Scale where the Apply to row shows", () => {
+  assert.equal(altCopyApplies("move_body", true), true);
+  assert.equal(altCopyApplies("move_body", false), false); // edges, vertices, several bodies and nothing selected
+  assert.equal(altCopyApplies("push_pull", true), false);
+  assert.equal(altCopyApplies(null, true), false);
 });
 
-test("Alt does nothing when the rule does not apply, and Alt during a drag changes nothing", () => {
-  let { m, started } = build(false);
-  assert.ok(m.down(press(grabPoint(m), true)));
-  assert.equal(started.length, 0);
-  m.cancel();
-  ({ m, started } = build(true));
-  m.down(press(grabPoint(m), false));
-  m.move({ clientX: 10, clientY: 10, button: 0, altKey: true }); // Alt pressed after the drag started
-  m.up({ clientX: 10, clientY: 10, button: 0, altKey: false });
-  assert.equal(started.length, 0);
+test("a tap before the drag switches Copy on, and the state at release is what applies", () => {
+  const { state, tap, toggle } = make();
+  tap();
+  assert.equal(state.copy, true);
+  toggle.spoil(); // the drag's mouse press
+  assert.equal(state.copy, true); // still on at release
 });
 
-test("the hint line says Alt: copy while Alt is down over a gizmo handle", () => {
-  const ctx = { dragging: false, sketch: false, hasSelection: true, gizmoCopy: true };
-  assert.deepEqual(hintItems(ctx, { ctrl: false, alt: true, shift: false }, () => ""), [{ keys: "Alt", text: "copy" }]);
-  assert.notDeepEqual(hintItems({ ...ctx, gizmoCopy: false }, { ctrl: false, alt: true, shift: false }, () => ""), [{ keys: "Alt", text: "copy" }]);
-  assert.deepEqual(hintItems(ctx, { ctrl: false, alt: false, shift: false }, () => ""), []);
+test("a tap during the drag toggles, and so does a tap while a value is typed", () => {
+  const { state, tap, toggle } = make();
+  toggle.spoil(); // the drag begins with a mouse press
+  tap();
+  assert.equal(state.copy, true);
+  toggle.keyDown("5"); // value entry: digits are other keys, but the Alt tap itself is a bare press
+  toggle.keyUp("5");
+  tap();
+  assert.equal(state.copy, false);
+  tap();
+  assert.equal(state.copy, true);
+});
+
+test("two taps cancel each other", () => {
+  const { state, tap } = make();
+  tap();
+  tap();
+  assert.equal(state.copy, false);
+  assert.deepEqual(state.sets, [true, false]);
+});
+
+test("Alt held with a mouse press is not a tap, and Alt with another key is not a tap", () => {
+  const { state, toggle } = make();
+  toggle.keyDown("Alt");
+  toggle.spoil(); // Alt+click (also face cycling on the model)
+  toggle.keyUp("Alt");
+  assert.equal(state.copy, false);
+  toggle.keyDown("Alt");
+  toggle.keyDown("h"); // Alt+H
+  toggle.keyUp("h");
+  toggle.keyUp("Alt");
+  assert.equal(state.copy, false);
+  assert.deepEqual(state.sets, []);
+});
+
+test("a held Alt does not repeat the toggle", () => {
+  const { state, toggle } = make();
+  toggle.keyDown("Alt");
+  toggle.keyDown("Alt", true);
+  toggle.keyDown("Alt", true);
+  toggle.keyUp("Alt");
+  assert.equal(state.copy, true);
+  assert.deepEqual(state.sets, [true]);
+});
+
+test("the status line says Alt: copy on or off", () => {
+  const { state, tap } = make();
+  tap();
+  tap();
+  assert.deepEqual(state.said, ["Alt: copy on", "Alt: copy off"]); // Option instead of Alt on a Mac
+  assert.equal(ALT_COPY_TEXT.on, "Alt: copy on");
+  assert.equal(ALT_COPY_TEXT.off, "Alt: copy off");
+});
+
+test("nothing happens, and the browser's menu is not held back, where the rule does not apply", () => {
+  const off = make(false);
+  assert.deepEqual(off.tap(), [false, false]);
+  assert.equal(off.state.copy, false);
+  assert.deepEqual(make(true).tap(), [true, true]); // the key events are ours: the caller stops the menu
 });

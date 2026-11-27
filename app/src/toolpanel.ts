@@ -163,9 +163,15 @@ export class ToolPanel {
   /** Set the open form's Apply to choice from outside (Alt-drag on the gizmo): true is Copy. */
   setApplyTo(copy: boolean) {
     const input = this.inputs.copy;
-    if (!this.open || !input) return;
+    if (!this.open || !input || (input.value === "1") === copy) return;
     input.value = copy ? "1" : "0";
     input.dispatchEvent(new Event("change")); // the buttons of the row light accordingly
+    this.schedulePreview(0); // the preview shows the copy or the original at once
+  }
+
+  /** The open form's Apply to choice (true: Copy). */
+  get applyToCopy(): boolean {
+    return this.inputs.copy?.value === "1";
   }
 
   /** The selection changed while a form is open: the parts of the form that follow it refresh (typed values stay). */

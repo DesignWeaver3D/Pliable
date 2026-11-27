@@ -5,7 +5,7 @@ from OCP.gp import gp_Dir, gp_Pnt, gp_Vec
 from .sketch import frame
 from .tools.move_body import move_handles, pivot_of, turn_and_shift
 
-NAMES = ("dx", "dy", "dz", "rx", "ry", "rz", "pivot", "px", "py", "pz")
+NAMES = ("dx", "dy", "dz", "rx", "ry", "rz", "pivot", "px", "py", "pz", "copy")
 
 
 def move_values(raw: dict) -> dict[str, float]:

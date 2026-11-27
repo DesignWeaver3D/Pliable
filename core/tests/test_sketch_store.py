@@ -338,3 +338,21 @@ def test_a_kept_sketch_moves_and_turns_as_a_whole_and_the_move_undoes():
     assert plane["xdir"] == pytest.approx([0, 1, 0], abs=1e-9) and plane["normal"] == pytest.approx([0, 0, 1], abs=1e-9)
     session.handle({"type": "undo"})
     assert session.handle({"type": "sketch_get", "sketch_id": 1})["sketch"]["plane"]["origin"] == pytest.approx([0, 0, 0])
+
+
+def test_a_kept_sketch_moved_as_a_copy_leaves_the_original_and_adds_a_moved_duplicate_after_it():
+    session = open_session()
+    session.handle({"type": "sketch_keep", "sketch": make(session)})
+    original = session.handle({"type": "sketch_get", "sketch_id": 1})["sketch"]
+    shown = session.handle({"type": "sketch_move", "sketch_id": 1, "params": {"dx": 5, "dz": 2, "rz": 90, "copy": 1}})
+    assert shown["plane"]["origin"] == pytest.approx([15, 0, 2]) and len(session.document.sketches) == 1  # a preview changes nothing
+    h = header(session.handle({"type": "sketch_move", "sketch_id": 1, "commit": True, "params": {"dx": 5, "dz": 2, "rz": 90, "copy": 1}}))
+    assert len(h["sketches"]) == 2 and h["sketchId"] == h["sketches"][1]["id"] != 1  # right after the original, fresh id (the copy is what is selected afterwards)
+    assert h["sketches"][1]["name"].endswith(" copy")
+    assert session.handle({"type": "sketch_get", "sketch_id": 1})["sketch"] == original  # the original is untouched
+    moved = session.handle({"type": "sketch_get", "sketch_id": h["sketchId"]})["sketch"]
+    assert moved["plane"]["origin"] == pytest.approx([15, 0, 2]) and moved["plane"]["xdir"] == pytest.approx([0, 1, 0], abs=1e-9)
+    assert moved["points"] == original["points"]  # the curves keep their place on the moved plane
+    session.handle({"type": "undo"})  # one step removes the copy
+    assert len(session.document.sketches) == 1
+    assert session.handle({"type": "sketch_get", "sketch_id": 1})["sketch"]["plane"]["origin"] == pytest.approx([0, 0, 0])

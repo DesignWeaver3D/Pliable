@@ -78,8 +78,6 @@ export class Manipulator {
   pushPullRest: number | null = null;
   /** The scale cubes picked with Shift or Ctrl: a drag of one of them scales them all (see gizmoscale.ts). */
   readonly scaleSelection = new ScaleSelection();
-  /** Alt-drag copy (altcopy.ts): whether a press with Alt on this handle makes a copy, and what to do when it does. Set by the host for Move/Rotate/Scale. */
-  altCopy: { applies: (info: HandleInfo) => boolean; start: () => void } | null = null;
   /** Whether the scale cubes are drawn (the parameters panel's button; kept in the settings). */
   private scaleShown = true;
   private lastHandles: HandleInfo[] = [];

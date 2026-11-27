@@ -19,14 +19,14 @@ test("the choice shows only for whole-body selections", () => {
   assert.equal(applyToVisible([{ kind: "edge" }], false, 1), false);
   assert.equal(applyToVisible([{ kind: "vertex" }], false, 1), false);
   assert.equal(applyToVisible([{ kind: "face" }, { kind: "edge" }], false, 1), false);
-  assert.equal(applyToVisible([{ kind: "body" }], true, 1), false); // a kept sketch being moved
+  assert.equal(applyToVisible([{ kind: "body" }], true, 1), true); // a kept sketch being moved can be copied too
 });
 
 test("with nothing selected the choice shows for a one-body model (the whole model) and not for several bodies", () => {
   assert.equal(applyToVisible([], false, 1), true);
   assert.equal(applyToVisible([], false, 2), false); // the tool waits for a selection
   assert.equal(applyToVisible([], false, 0), false);
-  assert.equal(applyToVisible([], true, 1), false);
+  assert.equal(applyToVisible([], true, 3), true); // a kept sketch chosen by its row: no selection, several bodies
 });
 
 test("the choice follows a changing selection", () => {
