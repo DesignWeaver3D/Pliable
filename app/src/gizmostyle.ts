@@ -15,6 +15,9 @@ export const PUSH_PULL_ARM_RATIO = 2.5;
 export const ARC_RADIUS_PX = 110;
 export const ARC_HALF_SPAN = Math.PI / 3;
 export const ARC_STEPS = 24;
+/** A scale cube's reference length on screen: dragging it this far changes its factor by one, so the cube follows the pointer. The uniform cube is drawn this many times larger than the axis cubes. */
+export const SCALE_REF_PX = 70;
+export const UNIFORM_CUBE_SIZE = 1.6;
 /** A rotation ring's diameter is this fraction of the shortest side of the 3D view, so it never runs off screen. */
 export const RING_VIEW_FRACTION = 0.5;
 /** The push/pull tilt arcs' grab radius (pixels), the sphere they lie on (in arrow lengths) and where the pick icon sits on it. */

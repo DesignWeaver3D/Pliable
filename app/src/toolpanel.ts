@@ -17,6 +17,7 @@ import { axisPointPick, edgeAxisPicks } from "./toolformaxis.ts";
 import { planePicks } from "./toolformplane.ts";
 import { framePicks } from "./toolformframe.ts";
 import { scaleChoice } from "./toolformscale.ts";
+import { scaleCubes } from "./toolformmove.ts";
 
 /** A parameter value: a number, or for `per_edge` parameters one [start, end] radius pair per selected edge. */
 export type ParamValue = number | number[][];
@@ -60,6 +61,8 @@ export interface ToolPanelHost {
   anchors?(tool: ToolInfo, values: Record<string, ParamValue>): Promise<AnchorInfo[]>;
   /** Called before another tool's form replaces the open one: may ask what to do with it (an unapplied array). */
   settleOpenForm?(): Promise<void>;
+  /** Whether the open tool's selection can be scaled (not edges, not a sketch): Move/Rotate/Scale hides its scale fields and button when it cannot. */
+  scaleAvailable?(): boolean;
   /** The open form changed (opened or closed). */
   changed?(): void;
   /** For a form opened as a card (openForm's `card`): the header drawn in place of the plain title, or null for none. */
@@ -240,6 +243,7 @@ export class ToolPanel {
     planePicks(parts);
     framePicks(parts);
     scaleChoice(parts);
+    scaleCubes(parts);
     this.baseNow = parts.baseNow;
     this.formEl.hidden = false;
     this.inputs = inputs;

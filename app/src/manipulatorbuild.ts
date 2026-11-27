@@ -6,8 +6,9 @@ import { handleColors, handleValue, travelFor } from "./handlemath.ts";
 import { makeLabel } from "./gizmolabel.ts";
 import { arcPointsOn, polylineDistance } from "./gizmoarc.ts";
 import { arrowHeadGeometry, arrowLine, outlinedGrip } from "./gizmoarrow.ts";
-import { ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED } from "./gizmostyle.ts";
+import { UNIFORM_CUBE_SIZE, ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED } from "./gizmostyle.ts";
 import { pieLines, pieTangent } from "./piegizmo.ts";
+import { isUniformCube } from "./gizmoscale.ts";
 import type { Manipulator } from "./manipulator.ts";
 
 /** The part of the Manipulator this file uses. */
@@ -18,7 +19,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   group.renderOrder = 10;
   const dir = new THREE.Vector3(...info.direction);
   group.position.set(...info.anchor);
-  const resize = info.kind === "resize" && !info.toggle;
+  const resize = (info.kind === "resize" || info.kind === "scale") && !info.toggle;
   const arrowhead = info.arrowhead && !info.toggle;
   const geometry = info.toggle ? new THREE.SphereGeometry(0.17, 16, 12) : resize && !arrowhead ? new THREE.BoxGeometry(0.3, 0.3, 0.3) : arrowHeadGeometry();
   const tip = outlinedGrip(geometry, handleColors(info).rest); // with the dark outline that keeps it visible against light surfaces
@@ -36,6 +37,11 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   // A resize grip's stem runs from the cube back into the model; every other arm points away from its anchor.
   const armEnd = resize ? dir.clone().multiplyScalar(-1) : dir.clone();
   const arm = arrowLine(new THREE.Vector3(), info.toggle ? new THREE.Vector3() : armEnd, handleColors(info).rest);
+  if (isUniformCube(info)) {
+    tip.scale.setScalar(UNIFORM_CUBE_SIZE); // the cube on the center: neutral and larger, so it reads as "all directions"
+    tip.position.set(0, 0, 0);
+    arm.visible = false;
+  }
   group.add(tip, arm);
   manip.root.add(group);
   let axis: THREE.Group | undefined;
@@ -99,7 +105,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     arm.visible = false; // the dimension line is drawn from axisFrom; the value sits in the middle of it
     label.style.transform = "translate(-50%,-50%)";
   }
-  const made: Item = { info: { ...info }, declared: info.ring && !info.pie ? info : undefined, baseDirection: info.turnedBy ? dir.clone() : undefined, group, tip, arm, axis, label, travel: 0, shift: new THREE.Vector3() };
+  const made: Item = { info: { ...info }, declared: (info.ring && !info.pie) || info.radial ? info : undefined, baseDirection: info.turnedBy ? dir.clone() : undefined, group, tip, arm, axis, label, travel: 0, shift: new THREE.Vector3() };
   if (info.pie || info.badge || arrowhead) editableLabel(manip, made);
   return made;
 }

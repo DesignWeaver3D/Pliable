@@ -157,7 +157,7 @@ class Handle:
     max: float | None = None
     toggle: bool = False
     # How the view draws it: "arrow" (a plain drag arrow), "move" (an arrow in its axis color that moves something along
-    # that axis) or "resize" (a square grip that changes a size).
+    # that axis), "resize" (a square grip that changes a size) or "scale" (a square grip of a scale factor, drawn in its axis color).
     kind: str = "arrow"
     # Other parameters that change together with this one, as (parameter, change per unit of travel). A box face handle
     # that pulls the low X face sets width +1 and x -1 per unit, so the high X face stays where it is.
@@ -184,6 +184,8 @@ class Handle:
     arc: bool = False
     # A turn arc of this many degrees (0: the usual 120) that is dragged by the pointer's true angle about `axis`, not along its tangent line (the Move/Rotate arcs).
     span: float = 0.0
+    # A scale cube: the view keeps it at a fixed screen distance from this point, (x, y, z, pixels), along `direction` (0 pixels: on the point, the uniform cube).
+    radial: tuple[float, float, float, float] | None = None
     # A move arrow whose label shows the distance moved along it in the drag, not the parameter (its parameter and links are world components of that line).
     along: bool = False
     # What each snap angle is ("face", "global axes"), in the order of `snaps`, for the label; and, for a handle that another handle turns, that handle's parameter (the view swings it as the other is dragged).
@@ -216,6 +218,7 @@ class Handle:
             "snaps": list(self.snaps),
             "arc": self.arc,
             "span": self.span,
+            "radial": [float(c) for c in self.radial] if self.radial else None,
             "along": self.along,
             "snapNames": list(self.snap_names),
             "turnedBy": self.turned_by,

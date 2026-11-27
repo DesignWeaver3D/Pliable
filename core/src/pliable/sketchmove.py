@@ -35,4 +35,4 @@ def moved_plane(content: dict, values: dict[str, float]) -> dict:
 
 def handles_for(content: dict, values: dict[str, float]) -> list[dict]:
     lo, hi = world_box(content)
-    return [h.to_json(values[h.param], values) for h in move_handles(lo, hi, values)]
+    return [h.to_json(values[h.param], values) for h in move_handles(lo, hi, values, scale=False)]

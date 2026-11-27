@@ -109,7 +109,7 @@ const TOOL_WORDS: [RegExp, string[]][] = [
   [/chamfer/, ["chamfer", "bevel", "break edge"]],
   [/hole|boss|counter|countersink|slot/, ["hole", "drill", "bore", "boss", "pin", "peg"]],
   [/^move_|move_body|move_hole/, ["move", "translate", "shift", "position"]],
-  [/move_body/, ["rotate", "turn", "spin", "orient", "angle"]],
+  [/move_body/, ["rotate", "turn", "spin", "orient", "angle", "scale", "resize", "enlarge", "shrink", "grow", "size", "uniform", "non-uniform"]],
   [/rotate/, ["rotate", "turn", "spin", "angle"]],
   [/scale/, ["scale", "resize", "size", "grow", "shrink"]],
   [/push_pull|offset|stretch/, ["extrude", "push", "pull", "offset", "thicken"]],

@@ -28,7 +28,7 @@ export function pickScore(distPx: number, kind: string | undefined, t: number): 
  *  grabbed. A resize grip is grabbed by its cube and a move arrow by its arrowhead, never by the line between them. */
 export function grabFraction(kind: string | undefined, toggle: boolean | undefined): number | null {
   if (toggle) return null;
-  if (kind === "resize") return 0;
+  if (kind === "resize" || kind === "scale") return 0;
   if (kind === "move") return (MOVE_ARM_PX / ARM_PX - ARROW_TIP_OFFSET) / (MOVE_ARM_PX / ARM_PX);
   return null;
 }
@@ -41,11 +41,12 @@ export function axisColorOf(d: readonly number[]): number {
 }
 
 /** The look of a handle: its resting and hover color. */
-export function handleColors(info: Pick<HandleInfo, "kind" | "toggle" | "direction"> & { axis?: readonly number[] | null }): { rest: number; hot: number } {
+export function handleColors(info: Pick<HandleInfo, "kind" | "toggle" | "direction"> & { axis?: readonly number[] | null; radial?: readonly number[] | null }): { rest: number; hot: number } {
   if (info.toggle || info.kind === "toggle") return { rest: COLOR_TOGGLE, hot: COLOR_HOT };
   if (info.axis) return { rest: axisColorOf(info.axis), hot: COLOR_HOT }; // a rotation handle wears the color of its axis
   if (info.kind === "move") return { rest: axisColorOf(info.direction), hot: COLOR_HOT };
-  if (info.kind === "resize") return { rest: COLOR_RESIZE, hot: COLOR_RESIZE_HOT };
+  if (info.kind === "scale" && !(info.radial && info.radial[3] === 0)) return { rest: axisColorOf(info.direction), hot: COLOR_HOT }; // the only cubes with axis colors; the uniform cube is neutral like the other grips
+  if (info.kind === "resize" || info.kind === "scale") return { rest: COLOR_RESIZE, hot: COLOR_RESIZE_HOT };
   return { rest: COLOR, hot: COLOR_HOT };
 }
 

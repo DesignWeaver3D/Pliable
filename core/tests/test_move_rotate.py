@@ -33,8 +33,8 @@ def _session():
 
 def test_one_tool_moves_and_rotates():
     tool = get_tool("move_body")
-    assert tool.label == "Move/Rotate"
-    assert [p.name for p in tool.params] == ["dx", "dy", "dz", "rx", "ry", "rz"]
+    assert tool.label == "Move/Rotate/Scale"
+    assert [p.name for p in tool.params] == ["dx", "dy", "dz", "rx", "ry", "rz", "sx", "sy", "sz", "su"]
     assert not tool.describe()["hidden"]
 
 
@@ -113,3 +113,105 @@ def test_moving_chosen_bodies_does_not_measure_the_whole_model(monkeypatch):
     calls.clear()
     get_tool("move_body").execute(topology, Selection(), {"rz": 90, "dx": 5}, preview=False)
     assert len(calls) == 1  # no selection: the whole model's center, once
+
+
+# ---- Scale: the combined tool scales, then turns, then moves, about the body's center ----
+
+def _second_body(s):
+    from pliable.ops import solids_of
+
+    topology = s.document.current
+    return topology, topology.bodies.bodies[1].id, solids_of(topology.shape)[1]
+
+
+def _scaled(values, selection_of=lambda body: Selection(bodies=[body])):
+    s = _session()
+    topology, body, box = _second_body(s)
+    from pliable.ops import solids_of
+
+    result = get_tool("move_body").execute(topology, selection_of(body), values, preview=False)
+    return _centre_size(box), _centre_size(solids_of(result.shape)[1]), volume(box), volume(solids_of(result.shape)[1])
+
+
+def test_uniform_scale_goes_about_the_body_centre():
+    (c0, s0), (c1, s1), v0, v1 = _scaled({"su": 2})
+    assert c1 == pytest.approx(c0, abs=1e-6)
+    assert s1 == pytest.approx([20, 40, 60], abs=1e-6)
+    assert v1 == pytest.approx(8 * v0, rel=1e-6)
+
+
+def test_each_axis_has_its_own_factor_and_su_multiplies_them():
+    (c0, _), (c1, s1), v0, v1 = _scaled({"sx": 2, "sy": 3, "sz": 0.5})
+    assert c1 == pytest.approx(c0, abs=1e-6)
+    assert s1 == pytest.approx([20, 60, 15], abs=1e-6)
+    assert v1 == pytest.approx(3 * v0, rel=1e-6)
+    _, (_, s2), _, _ = _scaled({"sx": 2, "su": 1.5})
+    assert s2 == pytest.approx([30, 30, 45], abs=1e-6)
+
+
+def test_scale_comes_first_then_the_turn_then_the_move():
+    # Scaling X by 2 and then turning 90 degrees about Z gives extents (20, 20, 30) -> (20, 20, 30) swapped to (20, 20, 30)? use a distinct factor
+    (c0, _), (c1, s1), _, _ = _scaled({"sx": 3, "rz": 90, "dx": 5, "dy": -2, "dz": 7})
+    # scaled first: (30, 20, 30); turned 90 degrees about Z: X and Y swap -> (20, 30, 30); then shifted
+    assert s1 == pytest.approx([20, 30, 30], abs=1e-6)
+    assert c1 == pytest.approx([c0[0] + 5, c0[1] - 2, c0[2] + 7], abs=1e-6)  # the scale and the turn keep the center; the move shifts it
+
+
+def test_uniform_scale_turn_and_move_in_one_transform_is_scale_then_turn_then_move():
+    s = _session()
+    topology, body, box = _second_body(s)
+    from pliable.ops import solids_of
+
+    result = get_tool("move_body").execute(topology, Selection(bodies=[body]), {"su": 2, "rx": 90, "dz": 4}, preview=False)
+    centre, size = _centre_size(solids_of(result.shape)[1])
+    assert size == pytest.approx([20, 60, 40], abs=1e-6)  # (20, 40, 60) after the scale, X by 90 swaps Y and Z
+    assert centre == pytest.approx([_centre_size(box)[0][0], _centre_size(box)[0][1], _centre_size(box)[0][2] + 4], abs=1e-6)
+    assert volume(solids_of(result.shape)[1]) == pytest.approx(8 * volume(box), rel=1e-6)
+
+
+def test_scale_applies_to_the_whole_model_and_to_chosen_faces():
+    s = _session()
+    topology, body, box = _second_body(s)
+    whole = get_tool("move_body").execute(topology, Selection(), {"su": 2}, preview=False)
+    assert volume(whole.shape) == pytest.approx(8 * volume(topology.shape), rel=1e-6)
+    from pliable.ops import solids_of
+
+    face = topology.face_count - 1  # a face of the added box, the last solid
+    result = get_tool("move_body").execute(topology, Selection(faces=[face]), {"su": 2}, preview=False)
+    assert volume(solids_of(result.shape)[1]) == pytest.approx(8 * volume(box), rel=1e-6)
+
+
+def test_a_scale_factor_out_of_range_is_refused():
+    from pliable.ops import OperationError
+
+    for values in ({"sx": 0}, {"su": 2000}, {"sz": 0.0001}):
+        with pytest.raises(OperationError):
+            _scaled(values)
+
+
+def test_scale_cubes_sit_opposite_the_move_arrows_and_one_is_for_all_axes():
+    s = _session()
+    body = s.document.current.bodies.bodies[1].id
+    handles = {h["param"]: h for h in s.handle({"type": "tool_handles", "tool": "move_body", "selection": {"bodies": [body]}, "params": {"sy": 2}})["handles"]}
+    for axis, name in enumerate(("sx", "sy", "sz")):
+        cube, arrow = handles[name], handles["d" + "xyz"[axis]]
+        assert cube["kind"] == "scale" and cube["unit"] == "x"
+        assert cube["direction"][axis] == pytest.approx(-1)  # the negative side, opposite the arrow
+        assert arrow["direction"][axis] == pytest.approx(1)
+        assert cube["radial"][3] > 0 and cube["radial"][:3] == pytest.approx(handles["rz"]["ring"][:3])  # a fixed screen distance from the center
+        assert cube["min"] == 1e-3 and cube["max"] == 1e3
+    assert handles["sy"]["value"] == 2 and handles["sx"]["value"] == 1
+    assert handles["su"]["radial"][3] == 0 and handles["su"]["kind"] == "scale"  # the all-axes cube is on the center
+
+
+def test_scale_is_unavailable_for_edges():
+    from test_move_edge import _chamfer_top_edge, _chamfered_box
+
+    topology = _chamfered_box()
+    edge = _chamfer_top_edge(topology)
+    tool = get_tool("move_body")
+    handles = tool.handles(topology, Selection(edges=[edge]), {"dx": 0, "dy": 0, "dz": 0, "rx": 0, "ry": 0, "rz": 0, "su": 2})
+    assert not [h for h in handles if h.kind == "scale"]  # no cubes
+    plain = tool.execute(topology, Selection(edges=[edge]), {"dy": 1}, preview=False)
+    scaled = tool.execute(topology, Selection(edges=[edge]), {"dy": 1, "su": 2, "sx": 3}, preview=False)
+    assert volume(scaled.shape) == pytest.approx(volume(plain.shape))  # the factors are ignored

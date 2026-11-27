@@ -148,6 +148,8 @@ const syncSeeThrough = () => {
   seeThroughButton.setAttribute("aria-pressed", String(settings.seeThrough));
   seeThroughButton.title = `See-through ${settings.seeThrough ? "on" : "off"} (${keys.keymap.hint("display.seeThrough") || "X"}): faces transparent, hidden edges and faces can be picked`;
 };
+viewport.manipulator.setScaleShown(settings.showScaleCubes);
+onSettingsChange(() => viewport.manipulator.setScaleShown(settings.showScaleCubes)); // the panel button of Move/Rotate/Scale
 onSettingsChange(syncSeeThrough); // first call after the key router exists, below
 const axesButton = $("axes");
 axesButton.prepend(uiIcon("axes"));
@@ -1286,6 +1288,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     }
   },
   tools: () => listedTools(),
+  scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),
   startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),

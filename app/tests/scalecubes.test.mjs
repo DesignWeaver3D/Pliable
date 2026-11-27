@@ -1,0 +1,134 @@
+// The Move/Rotate/Scale gizmo's scale cubes: axis colors on the negative side, a fixed screen distance, shift or ctrl multi-select, the uniform cube,
+// hiding, and the tool listing and search.
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as THREE from "three";
+import { makeView } from "./gizmoharness.mjs";
+
+console.warn = () => {};
+const view = makeView();
+const { Manipulator } = await import("../src/manipulator.ts");
+const { handleColors } = await import("../src/handlemath.ts");
+const { ScaleSelection } = await import("../src/gizmoscale.ts");
+const { withoutHelpers, TOOL_GROUPS } = await import("../src/layout.ts");
+const { searchItems, toolKeywords } = await import("../src/search.ts");
+const { AXIS_COLORS } = await import("../src/axes.ts");
+
+const cube = (param, label, dir, over = {}) => ({
+  param, label, anchor: [0, 0, 0], direction: dir, scale: 0.1, min: 1e-3, max: 1e3, toggle: false, unit: "x", kind: "scale", value: 1, radial: [0, 0, 0, 70], ...over,
+});
+const CUBES = [cube("sx", "Scale X", [-1, 0, 0]), cube("sy", "Scale Y", [0, -1, 0]), cube("sz", "Scale Z", [0, 0, -1]), cube("su", "Scale all", [0.577, 0.577, 0.577], { radial: [0, 0, 0, 0] })];
+
+function build(handles = CUBES) {
+  const m = new Manipulator(view.scene, () => view.camera, view.dom, view.pixelSizeAt);
+  const calls = [];
+  m.onDrag = (param, value, phase, _x, _y, linked) => calls.push({ param, value, phase, linked });
+  m.setHandles(JSON.parse(JSON.stringify(handles)));
+  m.update();
+  return { m, calls };
+}
+const press = (p, extra = {}) => ({ clientX: p.x, clientY: p.y, button: 0, ...extra });
+const at = (m, i) => m.screen(new THREE.Vector3(...m.items[i].info.anchor));
+
+test("axis cubes wear their axis colors, the uniform cube stays neutral", () => {
+  const colors = CUBES.map((c) => handleColors(c).rest);
+  assert.deepEqual(colors.slice(0, 3), [AXIS_COLORS.x, AXIS_COLORS.y, AXIS_COLORS.z]);
+  assert.equal(colors[3], 0xc8ccd4);
+  assert.equal(handleColors({ kind: "resize", direction: [1, 0, 0] }).rest, 0xc8ccd4); // every other cube stays uncolored
+});
+
+test("an axis cube sits a fixed screen distance out on the negative side; the uniform cube sits on the center", () => {
+  const { m } = build();
+  const centre = new THREE.Vector3();
+  const px = (i) => m.screen(new THREE.Vector3(...m.items[i].info.anchor)).distanceTo(m.screen(centre));
+  assert.ok(m.items[0].info.anchor[0] < 0 && m.items[1].info.anchor[1] < 0 && m.items[2].info.anchor[2] < 0);
+  for (const i of [0, 1, 2]) assert.ok(px(i) > 20 && px(i) < 90, `${i}: ${px(i)}`);
+  assert.deepEqual(m.items[3].info.anchor.map((v) => Math.abs(v) < 1e-9), [true, true, true]);
+  assert.equal(m.items[3].arm.visible, false);
+  assert.ok(m.items[3].tip.scale.x > m.items[0].tip.scale.x);
+});
+
+test("dragging an axis cube outward scales only that axis, following the pointer", () => {
+  const { m, calls } = build();
+  const p = at(m, 0);
+  assert.equal(m.hit(press(p)), m.items[0]);
+  assert.ok(m.down(press(p)));
+  const out = m.screen(new THREE.Vector3(...m.items[0].info.anchor).multiplyScalar(2)); // twice as far from the center
+  m.move(press(out));
+  const last = calls[calls.length - 1];
+  assert.equal(last.param, "sx");
+  assert.ok(Math.abs(last.value - 2) < 0.05, String(last.value));
+  assert.deepEqual(last.linked, {});
+  m.cancel();
+});
+
+test("Shift or Ctrl+click adds a second cube so one drag scales both by the same ratio", () => {
+  const { m, calls } = build([CUBES[0], CUBES[1], CUBES[2], CUBES[3]].map((c, i) => (i === 1 ? { ...c, value: 2 } : c)));
+  const a = at(m, 0), b = at(m, 1);
+  m.down(press(a));
+  m.up(press(a)); // a plain click picks the cube
+  assert.ok(m.scaleSelection.has("sx"));
+  m.down(press(b, { shiftKey: true }));
+  m.up(press(b, { shiftKey: true }));
+  assert.ok(m.scaleSelection.has("sx") && m.scaleSelection.has("sy"));
+  assert.equal(calls.length, 0); // clicking changes no value
+  m.down(press(a));
+  m.move(press(m.screen(new THREE.Vector3(...m.items[0].info.anchor).multiplyScalar(1.5))));
+  const last = calls[calls.length - 1];
+  assert.equal(last.param, "sx");
+  const ratio = last.value / 1;
+  assert.ok(ratio > 1.4 && ratio < 1.6);
+  assert.ok(Math.abs(last.linked.sy - 2 * ratio) < 1e-9);
+  assert.equal(last.linked.sz, undefined);
+  m.cancel();
+  // a plain press on a cube outside the selection starts over with it alone
+  m.down(press(at(m, 2)));
+  m.up(press(at(m, 2)));
+  assert.ok(!m.scaleSelection.has("sx") && m.scaleSelection.has("sz"));
+});
+
+test("Ctrl+click takes a picked cube out again", () => {
+  const sel = new ScaleSelection();
+  sel.click("sx", false);
+  sel.click("sy", true);
+  sel.click("sy", true);
+  assert.ok(sel.has("sx") && !sel.has("sy"));
+  assert.deepEqual(sel.linked({ param: "sx", value: 1 }, 2, [{ param: "sx", value: 1 }]), {}); // alone: nothing linked
+});
+
+test("the uniform cube sets the all-axes factor", () => {
+  const { m, calls } = build();
+  const p = at(m, 3);
+  assert.equal(m.hit(press(p)), m.items[3]);
+  m.down(press(p));
+  m.move(press({ x: p.x + 40, y: p.y - 40 }));
+  assert.equal(calls[calls.length - 1].param, "su");
+  assert.notEqual(calls[calls.length - 1].value, 1);
+  m.cancel();
+});
+
+test("typed factors apply", () => {
+  const { m, calls } = build();
+  m.down(press(at(m, 1)));
+  for (const key of ["2", ".", "5"]) m.key({ key });
+  m.key({ key: "Enter" });
+  const last = calls[calls.length - 1];
+  assert.deepEqual([last.param, last.value, last.phase], ["sy", 2.5, "end"]);
+});
+
+test("hiding the cubes removes them and showing brings them back", () => {
+  const { m } = build([...CUBES, { param: "dx", label: "Move X", anchor: [10, 0, 0], direction: [1, 0, 0], scale: 1, min: null, max: null, toggle: false, unit: "mm", kind: "move", value: 0 }]);
+  assert.equal(m.items.length, 5);
+  m.setScaleShown(false);
+  assert.deepEqual(m.items.map((i) => i.info.param), ["dx"]);
+  m.setScaleShown(true);
+  assert.equal(m.items.length, 5);
+});
+
+test("Move/Rotate/Scale has the one button and search finds it for scale words", () => {
+  const tools = ["move_body", "scale_body", "push_pull"].map((id) => ({ id, label: id === "move_body" ? "Move/Rotate/Scale" : id }));
+  assert.deepEqual(withoutHelpers(tools).map((t) => t.id), ["move_body", "push_pull"]);
+  assert.ok(!TOOL_GROUPS.flatMap((g) => g.tools).includes("scale_body"));
+  const entries = withoutHelpers(tools).map((t) => ({ label: t.label, scope: "tool", keywords: toolKeywords(t.id) }));
+  for (const word of ["scale", "resize", "enlarge", "shrink", "rotate", "move"]) assert.ok(searchItems(entries, word).some((e) => e.label === "Move/Rotate/Scale"), word);
+});
