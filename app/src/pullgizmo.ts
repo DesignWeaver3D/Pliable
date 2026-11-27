@@ -4,22 +4,11 @@
  *  It follows the push/pull arrow handle of the manipulator and holds no state of its own beyond the drag in progress. */
 import * as THREE from "three";
 import { uiIcon } from "./icons.ts";
-import { AXIS_COLORS } from "./axes.ts";
-import { ARC_STEPS } from "./handlemath.ts";
-import { ARM_PX, type Manipulator } from "./manipulator.ts";
+import { ARC_STEPS, ARC_HALF_SPAN, ARC_REST_OPACITY, ARM_PX, COLOR_HOT, LABEL_CSS, LABEL_TYPING_OUTLINE, TILT_COLORS, TILT_GRAB_PX, TILT_ICON_AT, TILT_SPHERE } from "./gizmostyle.ts";
+import type { Manipulator } from "./manipulator.ts";
 import { angleFromNormal, sideFrame, sideToward, tiltAlong, tiltFromDrag, typedTiltKeeping, type PullDirection, type Vec } from "./pulldir.ts";
 import { TypedFields } from "./typedentry.ts";
 
-const COLOR_HOT = 0xffffff; // the hover color of the move and rotate gizmos
-/** The pick icon (the target) sits where the two arcs cross: on the arc sphere, straight above the arrow's base (see PUSH_PULL_ARM_RATIO: the arrow's stem runs on past it). */
-const ICON_AT = 1;
-/** The sphere the arcs lie on is a little larger than the arrow, so the arcs stand clear of its head (in arrow lengths). */
-const SPHERE = 1.5;
-const ARC_HALF_SPAN = Math.PI / 3;
-const ARC_GRAB_PX = 8;
-/** The red arc swings toward the face's x axis, the green one toward its y axis (the colors of those axes). */
-const ARC_COLORS = [AXIS_COLORS.x, AXIS_COLORS.y];
-const REST_OPACITY = 0.9; // stronger than the rotation rings (0.55): the arcs are short and cross a colored face
 
 interface Layout {
   base: THREE.Vector3;
@@ -79,7 +68,7 @@ export class PullGizmo {
     this.state = state;
     this.group.renderOrder = 10;
     for (let i = 0; i < 2; i++) {
-      const arc = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ depthTest: false, transparent: true, opacity: REST_OPACITY }));
+      const arc = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ depthTest: false, transparent: true, opacity: ARC_REST_OPACITY }));
       arc.renderOrder = 9;
       this.arcs.push(arc);
       this.group.add(arc);
@@ -97,7 +86,7 @@ export class PullGizmo {
     this.pick.addEventListener("click", () => this.onPick());
     layer.append(this.pick);
     this.label = document.createElement("div");
-    this.label.style.cssText = "position:absolute;padding:1px 5px;border-radius:3px;background:rgba(20,20,24,.85);color:#ffd9a0;font:11px sans-serif;white-space:nowrap;transform:translate(16px,-50%);pointer-events:none";
+    this.label.style.cssText = LABEL_CSS + ";transform:translate(16px,-50%);pointer-events:none";
     this.label.hidden = true;
     layer.append(this.label);
   }
@@ -118,7 +107,7 @@ export class PullGizmo {
     const s = new THREE.Vector3(...layout.sides[side]);
     return Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
       const a = -ARC_HALF_SPAN + (2 * ARC_HALF_SPAN * i) / ARC_STEPS;
-      const radius = layout.length * SPHERE;
+      const radius = layout.length * TILT_SPHERE;
       return layout.base.clone().addScaledVector(d, Math.cos(a) * radius).addScaledVector(s, Math.sin(a) * radius);
     });
   }
@@ -145,10 +134,10 @@ export class PullGizmo {
     this.arcs.forEach((arc, i) => {
       arc.geometry.setFromPoints(this.arcPoints(layout, i));
       const material = arc.material as THREE.LineBasicMaterial;
-      material.color.setHex(this.hot === i ? COLOR_HOT : ARC_COLORS[i]);
-      material.opacity = this.hot === i ? 1 : REST_OPACITY;
+      material.color.setHex(this.hot === i ? COLOR_HOT : TILT_COLORS[i]);
+      material.opacity = this.hot === i ? 1 : ARC_REST_OPACITY;
     });
-    const tip = base.clone().addScaledVector(new THREE.Vector3(...direction), length * SPHERE * ICON_AT);
+    const tip = base.clone().addScaledVector(new THREE.Vector3(...direction), length * TILT_SPHERE * TILT_ICON_AT);
     const rect = this.dom.getBoundingClientRect();
     const icon = this.screen(tip);
     this.pick.style.display = "block";
@@ -158,7 +147,7 @@ export class PullGizmo {
     this.label.hidden = lean < 0.05 && !this.fields;
     if (!this.label.hidden) {
       this.label.textContent = this.fields ? `Tilt ${this.fields.shown(0, String(Math.round(lean * 10) / 10))}° off the face normal` : `${Math.round(lean * 10) / 10}° off the face normal`;
-      this.label.style.outline = this.fields ? "1px solid #ffb347" : "";
+      this.label.style.outline = this.fields ? LABEL_TYPING_OUTLINE : "";
       this.label.style.left = `${icon.x - rect.left + 12}px`;
       this.label.style.top = `${icon.y - rect.top}px`;
     }
@@ -192,7 +181,7 @@ export class PullGizmo {
     if (!layout || !this.group.visible) return null;
     const pointer = new THREE.Vector3(e.clientX, e.clientY, 0);
     let best: number | null = null;
-    let bestD = ARC_GRAB_PX;
+    let bestD = TILT_GRAB_PX;
     for (let side = 0; side < 2; side++) {
       const points = this.arcPoints(layout, side).map((p) => this.screen(p));
       for (let i = 0; i + 1 < points.length; i++) {
@@ -222,7 +211,7 @@ export class PullGizmo {
     const layout = this.layout;
     if (hot === null || !layout) return false;
     const side = layout.sides[hot];
-    const tip = layout.base.clone().addScaledVector(new THREE.Vector3(...layout.direction), layout.length * SPHERE);
+    const tip = layout.base.clone().addScaledVector(new THREE.Vector3(...layout.direction), layout.length * TILT_SPHERE);
     const sidePx = this.screen(tip.clone().addScaledVector(new THREE.Vector3(...side), layout.length)).sub(this.screen(tip));
     const normal = this.state.normal ?? layout.direction;
     this.drag = { side, direction: layout.direction, x: e.clientX, y: e.clientY, start: this.state.dir, baseSide: sideToward(normal, layout.axes[hot]), otherSide: sideToward(normal, layout.axes[1 - hot]), sign: 1, sidePx: sidePx.lengthSq() < 4 ? new THREE.Vector2(1, 0) : sidePx.normalize() };
@@ -236,7 +225,7 @@ export class PullGizmo {
     const drag = this.drag;
     if (!drag || !this.state.normal || this.fields) return; // typed degrees hold the arc: the mouse is ignored
     const pixels = new THREE.Vector2(e.clientX - drag.x, e.clientY - drag.y).dot(drag.sidePx);
-    this.live = tiltFromDrag(drag.direction, drag.side, this.state.normal, pixels, ARM_PX * SPHERE);
+    this.live = tiltFromDrag(drag.direction, drag.side, this.state.normal, pixels, ARM_PX * TILT_SPHERE);
     this.state.set(this.live);
   }
 

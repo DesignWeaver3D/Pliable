@@ -7,7 +7,8 @@ import type { HandleInfo } from "./tools.ts";
 import { TypedFields } from "./typedentry.ts";
 import { projectOnSegment } from "./segmentmath.ts";
 import { mirrorEnd, segmentPx } from "./pushpullhit.ts";
-import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, isPushPullArrow, MOVE_ARM_PX, pickScore, grabFraction, handleColors, handleValue, typedShown, formatValue, ARC_RADIUS_PX, ARC_REST_OPACITY, COLOR_SNAPPED, snappedIndex, RING_VIEW_FRACTION, refitRing } from "./handlemath.ts";
+import { isPushPullArrow, pickScore, grabFraction, handleColors, handleValue, typedShown, formatValue, snappedIndex, refitRing } from "./handlemath.ts";
+import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, MOVE_ARM_PX, ARC_RADIUS_PX, ARC_REST_OPACITY, COLOR_SNAPPED, RING_VIEW_FRACTION, HOVER_SCALE, ACTIVE_SCALE, LABEL_TYPING_OUTLINE } from "./gizmostyle.ts";
 import { piePoint } from "./piegizmo.ts";
 import { arcDistance, buildHandle, drawPie, reaim, turnArc } from "./manipulatorbuild.ts";
 import { gridStart } from "./manipulatorgrid.ts";
@@ -211,7 +212,7 @@ export class Manipulator {
         (arc.material as THREE.LineBasicMaterial).color.setHex(snapped >= 0 ? COLOR_SNAPPED : color);
         (arc.material as THREE.LineBasicMaterial).opacity = hot ? 1 : ARC_REST_OPACITY;
       }
-      group.scale.multiplyScalar(item === this.active?.item ? 1.3 : hot ? 1.15 : 1); // hovered and dragged handles grow
+      group.scale.multiplyScalar(item === this.active?.item ? ACTIVE_SCALE : hot ? HOVER_SCALE : 1); // hovered and dragged handles grow
       const value = handleValue(info, item.travel);
       const p = pos.clone().project(this.camera());
       const behind = p.z > 1;
@@ -230,7 +231,7 @@ export class Manipulator {
       const gridText = grid ? (fields ? `${fields.shown(0, String(grid.columns))} × ${fields.shown(1, String(grid.rows))}` : `${grid.columns} × ${grid.rows}`) : "";
       const snapText = snapped < 0 ? "" : info.snapNames?.[snapped] === "face" ? " - square to a face" : " - square to the global axes";
       item.label.textContent = info.toggle ? info.label : grid ? `${info.label} ${gridText}` : info.pie ? `${shown}°` : info.badge ? `${info.label} ${shown}` : info.arrowhead ? `${shown}${unit}` : `${info.label} ${shown}${band && shown === "Auto" ? "" : unit}${snapText}`;
-      item.label.style.outline = typing || fields ? "1px solid #ffb347" : "";
+      item.label.style.outline = typing || fields ? LABEL_TYPING_OUTLINE : "";
       item.label.style.fontWeight = hot ? "bold" : "normal";
     }
   }

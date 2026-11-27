@@ -1,7 +1,8 @@
 /** The mirrored arrow of push/pull: the face-normal arrow (the manipulator's push/pull handle) shows where a drag adds, this one starts at the same anchor and points
  *  the opposite way to show where a drag subtracts, in red. Flip swaps the roles (and so the colors). Pressing it grabs the arrow (see pushpullhit.ts and Manipulator.hit); the drag is the arrow's own, so dragging along the red arrow gives the opposite sign. */
 import * as THREE from "three";
-import { ARM_PX, HANDLE_OUTLINE, PUSH_PULL_ARM_RATIO, type Manipulator } from "./manipulator.ts";
+import { ARM_PX, HANDLE_OUTLINE, OUTLINE_OPACITY, OUTLINE_SCALE, PUSH_PULL_ARM_RATIO } from "./gizmostyle.ts";
+import type { Manipulator } from "./manipulator.ts";
 import { arrowColors, SUBTRACT_COLOR } from "./pushpullcolors.ts";
 import type { PushPullState } from "./pushpullstate.ts";
 
@@ -23,8 +24,8 @@ export class MirrorArrow {
     const geometry = new THREE.ConeGeometry(0.16, 0.42, 16);
     this.tip = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: SUBTRACT_COLOR, depthTest: false, transparent: true }));
     this.tip.renderOrder = 11;
-    const outline = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: HANDLE_OUTLINE, side: THREE.BackSide, depthTest: false, transparent: true, opacity: 0.6 }));
-    outline.scale.setScalar(1.2);
+    const outline = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: HANDLE_OUTLINE, side: THREE.BackSide, depthTest: false, transparent: true, opacity: OUTLINE_OPACITY }));
+    outline.scale.setScalar(OUTLINE_SCALE);
     outline.renderOrder = 10;
     this.tip.add(outline);
     this.arm = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineBasicMaterial({ color: SUBTRACT_COLOR, depthTest: false, transparent: true }));

@@ -2,7 +2,8 @@
 import type { Item } from "./manipulator.ts";
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
-import { AXIS_LINE, HANDLE_OUTLINE, handleColors, handleValue, travelFor, ARC_HALF_SPAN, ARC_STEPS, ARC_REST_OPACITY, COLOR_SNAPPED } from "./handlemath.ts";
+import { handleColors, handleValue, travelFor } from "./handlemath.ts";
+import { AXIS_LINE, AXIS_LINE_OPACITY, HANDLE_OUTLINE, OUTLINE_OPACITY, OUTLINE_SCALE, ARC_HALF_SPAN, ARC_STEPS, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED, LABEL_CSS } from "./gizmostyle.ts";
 import { pieLines, pieTangent } from "./piegizmo.ts";
 import type { Manipulator } from "./manipulator.ts";
 
@@ -21,8 +22,8 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   const tip = new THREE.Mesh(geometry, material());
   tip.renderOrder = 11;
   // A dark outline so the grip stays visible against light surfaces: a slightly larger back-facing copy drawn just beneath it.
-  const outline = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: HANDLE_OUTLINE, side: THREE.BackSide, depthTest: false, transparent: true, opacity: 0.6 }));
-  outline.scale.setScalar(1.2);
+  const outline = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: HANDLE_OUTLINE, side: THREE.BackSide, depthTest: false, transparent: true, opacity: OUTLINE_OPACITY }));
+  outline.scale.setScalar(OUTLINE_SCALE);
   outline.renderOrder = 10;
   tip.add(outline);
   if (arrowhead) {
@@ -68,7 +69,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
           return new THREE.Vector3(Math.cos(a), Math.sin(a), 0).multiplyScalar(radius);
         })
       : Array.from({ length: 65 }, (_, i) => new THREE.Vector3(Math.cos((i / 64) * Math.PI * 2), Math.sin((i / 64) * Math.PI * 2), 0).multiplyScalar(radius));
-    const circle = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true, opacity: info.arc ? ARC_REST_OPACITY : 0.55 }));
+    const circle = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true, opacity: info.arc ? ARC_REST_OPACITY : RING_REST_OPACITY }));
     circle.renderOrder = 9;
     circle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
     circle.userData.base = circle.quaternion.clone();
@@ -79,7 +80,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     axis.position.set(cx, cy, cz);
     axis.add(circle);
     if (info.arc && info.snaps?.length) {
-      const ticks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLOR_SNAPPED, depthTest: false, transparent: true, opacity: 0.9 }));
+      const ticks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLOR_SNAPPED, depthTest: false, transparent: true, opacity: SNAP_TICK_OPACITY }));
       ticks.renderOrder = 9;
       ticks.quaternion.copy(circle.userData.base);
       axis.add(ticks);
@@ -88,20 +89,20 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   } else if (info.axisFrom) {
     axis = new THREE.Group();
     axis.renderOrder = 9;
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: 0.9 }));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: AXIS_LINE_OPACITY }));
     line.renderOrder = 9;
     const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true }));
     dot.renderOrder = 9;
     axis.add(line, dot);
     if (info.extension) {
-      const ends = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: 0.9 }));
+      const ends = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: AXIS_LINE_OPACITY }));
       ends.renderOrder = 9;
       axis.add(ends);
     }
     manip.root.add(axis);
   }
   const label = document.createElement("div");
-  label.style.cssText = "position:absolute;padding:1px 5px;border-radius:3px;background:rgba(20,20,24,.85);color:#ffd9a0;font:11px sans-serif;white-space:nowrap;transform:translate(10px,-50%)";
+  label.style.cssText = LABEL_CSS + ";transform:translate(10px,-50%)";
   manip.layer.append(label);
   if (info.badge) {
     tip.visible = false; // a number over its point: no grip

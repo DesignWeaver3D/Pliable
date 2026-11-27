@@ -7,27 +7,13 @@ import type { HandleInfo } from "./tools.ts";
 import { roundValue, showNumber } from "./precision.ts";
 import { decimalChar } from "./numberformat.ts";
 import { parseExpression } from "./formula.ts";
+import { ARM_PX, MOVE_ARM_PX, COLOR, COLOR_HOT, COLOR_TOGGLE, COLOR_RESIZE, COLOR_RESIZE_HOT, SNAP_DEGREES, SNAPPED_DEGREES } from "./gizmostyle.ts";
+export * from "./gizmostyle.ts"; // the constants live in gizmostyle.ts; importers keep using handlemath.ts (or manipulator.ts)
 
-/** Length of a handle's arm and the radius of its grab target, in screen pixels. */
-export const ARM_PX = 34;
-export const GRAB_PX = 9;
-/** A move arrow is this long on screen, from its anchor to the arrowhead, whatever the size of the object. */
-export const MOVE_ARM_PX = 80;
-/** The push/pull arrow is this many handle lengths long: its stem runs through the direction gizmo's pick icon (at 1.5) and tilt arcs and ends as far past them as it used to end off the face. */
-export const PUSH_PULL_ARM_RATIO = 2.5;
 /** Whether a handle is the push/pull arrow (the one the direction gizmo sits on). */
 export function isPushPullArrow(info: Pick<HandleInfo, "param" | "label">): boolean {
   return info.param === "distance" && info.label === "Push/pull";
 }
-export const COLOR = 0xffb347;
-export const COLOR_HOT = 0xffffff;
-export const COLOR_TOGGLE = 0x6fd3ff;
-/** The line a hole's axis handle draws from its opening to its far grip. */
-export const AXIS_LINE = 0xffb347;
-export const HANDLE_OUTLINE = 0x1b1d22; // the dark outline under grips, as under the dimension lines
-/** Resize grips are neutral squares (orange on hover) so they never read as the colored move arrows. */
-export const COLOR_RESIZE = 0xc8ccd4;
-export const COLOR_RESIZE_HOT = 0xffb347;
 
 /** How close a handle counts for picking: its pixel distance, lowered when it should win a tie. `t` is the position
  *  along the handle from its tail (the anchor of a resize grip, the start of a move arrow) to its head (0..1). The head
@@ -70,9 +56,6 @@ export function handleValue(h: Pick<HandleInfo, "value" | "scale" | "min"> & { m
   if (h.max != null && v > h.max) return h.max;
   return v;
 }
-
-/** How close (degrees) a turn ring's drag must pass to a snap angle to land on it. */
-export const SNAP_DEGREES = 3;
 
 /** The value a turn ring drag lands on: the nearest of the handle's snap angles within SNAP_DEGREES (angles repeat every 360), else the value itself. */
 export function snapValue(value: number, snaps: readonly number[] | undefined): number {
@@ -142,22 +125,10 @@ export function formatValue(v: number): string {
   return showNumber(v);
 }
 
-/** A turn arc (see HandleInfo.arc) runs this many pixels from its center, 120 degrees of it, beyond the move arrows' tips. */
-export const ARC_RADIUS_PX = 110;
-export const ARC_HALF_SPAN = Math.PI / 3;
-export const ARC_STEPS = 24;
-export const ARC_REST_OPACITY = 0.9;
-/** A turn arc whose value is this close (degrees) to a snap angle counts as sitting on it; it is drawn in this color then. */
-export const SNAPPED_DEGREES = 0.5;
-export const COLOR_SNAPPED = 0x6be36b;
-
 /** The index of the snap angle (degrees, repeating every 360) that `value` sits on, or -1. */
 export function snappedIndex(value: number, snaps: readonly number[] | undefined): number {
   return (snaps ?? []).findIndex((snap) => Math.abs(value - snap - 360 * Math.round((value - snap) / 360)) < SNAPPED_DEGREES);
 }
-
-/** A rotation ring's diameter is this fraction of the shortest side of the 3D view, so it never runs off screen. */
-export const RING_VIEW_FRACTION = 0.5;
 
 /** A rotation handle moved onto a ring of another radius about the same center: its grip keeps its angle round the ring,
  *  and its degrees per unit of travel follow the new radius. `ring` is [cx, cy, cz, radius]. */
