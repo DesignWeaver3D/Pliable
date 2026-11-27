@@ -42,6 +42,7 @@ function applyTo(f: FormParts) {
     buttons.set(id, button);
     row.append(button);
   }
+  input.addEventListener("change", sync);
   sync();
   (f.rowOf.dx ?? f.buttons).before(row); // directly under the pick buttons, above the move fields
   const follow = () => {

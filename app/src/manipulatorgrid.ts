@@ -9,7 +9,7 @@ import { cancelHandle, finishHandle } from "./manipulatordrag.ts";
 import type { Manipulator } from "./manipulator.ts";
 
 /** The part of the Manipulator this file uses. */
-export type HandleGridContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "scaleSelection" | "screen" | "syncScaleGrip" | "tipPoint">;
+export type HandleGridContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "altCopy" | "scaleSelection" | "screen" | "syncScaleGrip" | "tipPoint">;
 
 /** The counts of a grid grip (its parameter and its first linked one) as the grip was computed. */
 export function gridStart(manip: HandleGridContext, info: HandleInfo): { columns: number; rows: number } {

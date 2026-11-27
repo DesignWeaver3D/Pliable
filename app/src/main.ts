@@ -4,6 +4,7 @@ import { leavePromptDisabled } from "./leaveprompt.ts";
 import * as THREE from "three";
 import { moveHandlesAt } from "./placepick.ts";
 import { applyToVisible } from "./applyto.ts";
+import { altCopyApplies } from "./altcopy.ts";
 import { bodyCentres, movedBodies } from "./slide.ts";
 import { PointPicker, ReferenceView } from "./reference.ts";
 import { installAlphaUi, showDiagnostics, showLaunchNotice, showMessage } from "./alpha.ts";
@@ -1137,7 +1138,7 @@ const sketchBar = new SketchBar({
 });
 const hintLine = new HintLine(
   $("viewport"),
-  () => ({ dragging: viewport.dragging || itemDrag.isDragging(), sketch: sketch.active, hasSelection: app.currentSels.length > 0 }),
+  () => ({ dragging: viewport.dragging || itemDrag.isDragging(), sketch: sketch.active, hasSelection: app.currentSels.length > 0, gizmoCopy: altCopyApplies(viewport.manipulator.hotInfo, toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false) }),
   (id) => keys.keymap.hint(id),
 );
 function renderSketchBar() {
@@ -1491,6 +1492,16 @@ let lastDragEvent = 0;
 // The value arrow of the selection's drag tool (push/pull's) starts the same drag as pressing the face: measure pick, typed value, Shift.
 viewport.handleStartsItemDrag = (info) =>
   !toolPanel.isOpen && selectionHandleTool?.id === "push_pull" && !info.toggle && info.param === dragParam(selectionHandleTool);
+viewport.manipulator.altCopy = {
+  applies: (info) => altCopyApplies(info, toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false),
+  start: () => toolPanel.setApplyTo(true), // stays until the tool applies or closes (the next opening starts on Original)
+};
+// A bare Alt over a Move/Rotate/Scale handle must not open the browser's menu (the press that follows may start an Alt-copy drag).
+for (const type of ["keydown", "keyup"] as const) {
+  window.addEventListener(type, (e) => {
+    if (e.key === "Alt" && altCopyApplies(viewport.manipulator.hotInfo ?? viewport.manipulator.dragInfo, toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false)) e.preventDefault();
+  });
+}
 viewport.manipulator.onDrag = (param, value, phase, x, y, linked) => {
   lastDragEvent = performance.now();
   if (sketch.onPlaneDrag(param, value, phase)) return; // a sketch's plane gizmo
