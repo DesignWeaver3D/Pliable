@@ -5,6 +5,7 @@ import { planePoint } from "./gridgrip.ts";
 import { ARM_PX, handleValue, snapValue, linkedValues, travelFor, typedTravel, typedStep, lineParam } from "./handlemath.ts";
 import { dragParam } from "./bandslider.ts";
 import { pieAngleAt } from "./piegizmo.ts";
+import { angleAboutAxis, rayPlanePoint } from "./gizmorotate.ts";
 import { escapeAction } from "./gizmolabel.ts";
 import { gridKey, gridStart, moveGrid } from "./manipulatorgrid.ts";
 import type { Manipulator } from "./manipulator.ts";
@@ -23,6 +24,14 @@ export function handleDown(manip: HandleDragContext, e: PointerEvent): boolean {
   const tip = manip.tipPoint(item);
   const axisPx = manip.screen(tip.clone().addScaledVector(dir, manip.pixelSizeAt(tip) * ARM_PX)).sub(manip.screen(tip));
   manip.active = { item, t0: t0 - item.travel, x: e.clientX, y: e.clientY, axisPx, travel0: item.travel, moved: false, typed: null, negative: false };
+  const { info } = item;
+  if (info.span && info.ring && info.axis) {
+    // A turn arc: the drag follows the pointer's true angle about the axis, measured from where the arc was grabbed.
+    const centre = new THREE.Vector3(info.ring[0], info.ring[1], info.ring[2]);
+    const axis = new THREE.Vector3(...info.axis).normalize();
+    const grab = rayPlanePoint(centre, axis, ray.origin, ray.direction);
+    if (grab && grab.distanceTo(centre) > 1e-9) manip.active.turn = { start: grab.sub(centre), value0: handleValue(info, item.travel) };
+  }
   if (item.info.plane) {
     const [u, v] = item.info.plane;
     const p = planePoint(ray.origin.toArray(), ray.direction.toArray(), item.info.anchor, u, v);
@@ -40,6 +49,11 @@ export function travelAt(manip: HandleDragContext, a: Active, e: { clientX: numb
   if (info.pie) {
     const degrees = pieAngleAt(info, ray.origin, ray.direction, handleValue(info, a.item.travel));
     if (degrees !== null) return travelFor(info, degrees);
+  }
+  if (a.turn && info.ring && info.axis) {
+    const centre = new THREE.Vector3(info.ring[0], info.ring[1], info.ring[2]);
+    const turned = angleAboutAxis(centre, new THREE.Vector3(...info.axis).normalize(), a.turn.start, ray.origin, ray.direction, handleValue(info, a.item.travel) - a.turn.value0);
+    if (turned !== null) return travelFor(info, a.turn.value0 + turned);
   }
   const t = lineParam(new THREE.Vector3(...info.anchor), new THREE.Vector3(...info.direction), ray.origin, ray.direction);
   if (t !== null) return t - a.t0;

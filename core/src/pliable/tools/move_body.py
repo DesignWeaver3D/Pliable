@@ -14,6 +14,9 @@ from ..tools import Accepts, Handle, Param, register, Tool
 from .move_edge import edge_handles, edge_run
 
 
+TURN_SPAN = 80.0  # the width of a turn arc in degrees: 5 degrees clear of each of the two axes it lies between
+
+
 def turn_and_shift(centre, offset, angles) -> gp_Trsf:
     """Turn about `centre` by the angles (degrees) about X, then Y, then Z, then shift by `offset`."""
     total = gp_Trsf()
@@ -28,7 +31,7 @@ def turn_and_shift(centre, offset, angles) -> gp_Trsf:
 
 
 def move_handles(lo, hi, values) -> list:
-    """The move arrows and turn rings for something whose box is `lo`..`hi`, at its current move and turn."""
+    """The move arrows and turn arcs for something whose box is `lo`..`hi`, at its current move and turn."""
     centre = [(a + b) / 2 for a, b in zip(lo, hi)]
     size = max(b - a for a, b in zip(lo, hi))
     margin = max(size * 0.1, 3.0)
@@ -39,17 +42,18 @@ def move_handles(lo, hi, values) -> list:
         Handle(name, f"Move along {label}", tuple(centre[k] + now[k] + axes[i][k] * reach[i] for k in range(3)), axes[i], kind="move")
         for i, (name, label) in enumerate((("dx", "X"), ("dy", "Y"), ("dz", "Z")))
     ]
-    # One ring per axis around the body's (moved) center; each grip sits 45 degrees round from the axis arrows' directions
-    # and turns with the angle, its direction the tangent there, so a drag along it adds degrees (scale = degrees per unit).
+    # One arc per axis about the body's (moved) center, in the plane square to the axis, on the side opposite the move arrows (the negative quadrant):
+    # TURN_SPAN degrees wide, centered 225 degrees round from the plane's first axis, so TURN_GAP degrees clear of each axis it lies between. The view draws the
+    # arc itself as the handle and drags it by the pointer's true angle about the axis (scale = degrees per unit, for typed values).
     here = [centre[k] + now[k] for k in range(3)]
     radius = max(math.sqrt(sum(((hi[k] - lo[k]) / 2) ** 2 for k in range(3))) * 1.15, 8.0)
+    theta = math.radians(225)
     for i, name in enumerate(("rx", "ry", "rz")):
         u, v = (i + 1) % 3, (i + 2) % 3
-        theta = math.radians(45 + values[name])
         anchor, tangent = list(here), [0.0, 0.0, 0.0]
         anchor[u], anchor[v] = here[u] + radius * math.cos(theta), here[v] + radius * math.sin(theta)
         tangent[u], tangent[v] = -math.sin(theta), math.cos(theta)
-        out.append(Handle(name, f"Rotate about {'XYZ'[i]}", tuple(anchor), tuple(tangent), scale=math.degrees(1 / radius), unit="°", axis=axes[i], ring=(*here, radius)))
+        out.append(Handle(name, f"Rotate about {'XYZ'[i]}", tuple(anchor), tuple(tangent), scale=math.degrees(1 / radius), unit="°", axis=axes[i], ring=(*here, radius), arc=True, span=TURN_SPAN))
     return out
 
 
@@ -63,7 +67,7 @@ class MoveBody(Tool):
     keeps_body_order = True
     label = "Move/Rotate"
     description = (
-        "Moves and turns a whole solid in one step. Drag the arrows (or type distances) to move along X, Y and Z, and drag the rings (or type degrees) "
+        "Moves and turns a whole solid in one step. Drag the arrows (or type distances) to move along X, Y and Z, and drag the arcs (or type degrees) "
         "to turn about X, Y and Z through the body's center; the turn is applied first, then the move. Select bodies from the list, any face of the solid, or nothing to move the whole model. "
         "With edges selected it moves only the edges (the faces beside them follow): the gizmo sits at the edge middle with two arrows square to the edge and one arc between them that turns the arrows about the edge (Rotate X, which never moves the edge), snapping square to the faces beside the edge. Move X, Y and Z are the edge's world move; Rotate Y and Z are not used."
     )

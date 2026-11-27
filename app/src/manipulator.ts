@@ -52,6 +52,8 @@ export interface Active {
   /** The button was let go while a typed value held the handle. */
   released?: boolean;
   negative: boolean;
+  /** A turn arc with a span: the pointer's direction from the ring center at the press (in the ring's plane) and the value then; the drag follows the true angle from there. */
+  turn?: { start: THREE.Vector3; value0: number };
   /** A grid grip: where the pointer first met the plane of the steps. */
   p0?: THREE.Vector3;
   /** A grid grip's typed entry: columns, then rows (Tab switches); null while the mouse sets them. */

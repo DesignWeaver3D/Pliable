@@ -81,7 +81,7 @@ def test_session_commit_is_one_undo_step_and_keeps_the_body():
     assert _centre_size(solids_of(s.document.current.shape)[1])[1] == pytest.approx([10, 20, 30], abs=1e-6)
 
 
-def test_rotation_rings_declare_axis_ring_and_degrees():
+def test_rotation_arcs_declare_axis_ring_and_degrees():
     s = _session()
     body = s.document.current.bodies.bodies[1].id
     handles = {h["param"]: h for h in s.handle({"type": "tool_handles", "tool": "move_body", "selection": {"bodies": [body]}, "params": {"rz": 30}})["handles"]}
@@ -91,7 +91,8 @@ def test_rotation_rings_declare_axis_ring_and_degrees():
     assert (cx, cy, cz) == pytest.approx((105, 10, 15))  # the body's center
     x, y, z = (a - c for a, c in zip(ring["anchor"], (cx, cy, cz)))
     assert math.hypot(x, y) == pytest.approx(radius) and z == pytest.approx(0)
-    assert math.degrees(math.atan2(y, x)) == pytest.approx(45 + 30)
+    assert math.degrees(math.atan2(y, x)) == pytest.approx(-135)  # the middle of the arc: the negative quadrant, opposite the move arrows, whatever the angle now
+    assert ring["arc"] and ring["span"] == 80  # 5 degrees clear of each axis it lies between
     assert ring["scale"] == pytest.approx(math.degrees(1 / radius))
     assert ring["direction"][0] * x + ring["direction"][1] * y == pytest.approx(0, abs=1e-9)
     assert handles["dx"]["ring"] is None

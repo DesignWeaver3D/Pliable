@@ -64,6 +64,8 @@ export interface HandleInfo {
   snaps?: number[];
   /** A rotation handle drawn as a short arc about the thing it turns (like the push/pull direction arcs) instead of a whole ring with a grip. */
   arc?: boolean;
+  /** A turn arc of this many degrees (0 or missing: the usual 120) that is dragged by the pointer's true angle about `axis` (see gizmorotate.ts), not along its tangent line. */
+  span?: number;
   /** A rotation handle drawn as a pie slice about its axis (see piegizmo.ts), and a number shown over its anchor that the wheel and typing change (no grip). */
   pie?: boolean;
   badge?: boolean;

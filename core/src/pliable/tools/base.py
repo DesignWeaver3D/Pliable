@@ -182,6 +182,8 @@ class Handle:
     snaps: tuple[float, ...] = ()
     # A rotation handle drawn as a short arc beside the thing it turns (like the push/pull direction arcs) rather than a whole ring.
     arc: bool = False
+    # A turn arc of this many degrees (0: the usual 120) that is dragged by the pointer's true angle about `axis`, not along its tangent line (the Move/Rotate arcs).
+    span: float = 0.0
     # A move arrow whose label shows the distance moved along it in the drag, not the parameter (its parameter and links are world components of that line).
     along: bool = False
     # What each snap angle is ("face", "global axes"), in the order of `snaps`, for the label; and, for a handle that another handle turns, that handle's parameter (the view swings it as the other is dragged).
@@ -213,6 +215,7 @@ class Handle:
             "frame": [[float(c) for c in self.frame[0]], [float(c) for c in self.frame[1]]] if self.frame else None,
             "snaps": list(self.snaps),
             "arc": self.arc,
+            "span": self.span,
             "along": self.along,
             "snapNames": list(self.snap_names),
             "turnedBy": self.turned_by,

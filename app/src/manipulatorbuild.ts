@@ -56,7 +56,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     const [cx, cy, cz, radius] = info.ring;
     const normal = new THREE.Vector3(...info.axis);
     const points = info.arc
-      ? arcPointsOn(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), radius)
+      ? arcPointsOn(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), radius, info.span ? (info.span * Math.PI) / 180 : undefined)
       : Array.from({ length: 65 }, (_, i) => new THREE.Vector3(Math.cos((i / 64) * Math.PI * 2), Math.sin((i / 64) * Math.PI * 2), 0).multiplyScalar(radius));
     const circle = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true, opacity: info.arc ? ARC_REST_OPACITY : RING_REST_OPACITY }));
     circle.renderOrder = 9;
