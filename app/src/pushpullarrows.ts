@@ -12,12 +12,14 @@ export class MirrorArrow {
   private readonly tip: THREE.Mesh;
   private readonly arm: THREE.Line;
 
-  constructor(
-    scene: THREE.Scene,
-    private readonly pixelSizeAt: (p: THREE.Vector3) => number,
-    private readonly manipulator: Manipulator,
-    private readonly state: PushPullState,
-  ) {
+  private readonly pixelSizeAt: (p: THREE.Vector3) => number;
+  private readonly manipulator: Manipulator;
+  private readonly state: PushPullState;
+
+  constructor(scene: THREE.Scene, pixelSizeAt: (p: THREE.Vector3) => number, manipulator: Manipulator, state: PushPullState) {
+    this.pixelSizeAt = pixelSizeAt;
+    this.manipulator = manipulator;
+    this.state = state;
     const geometry = new THREE.ConeGeometry(0.16, 0.42, 16);
     this.tip = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: SUBTRACT_COLOR, depthTest: false, transparent: true }));
     this.tip.renderOrder = 11;

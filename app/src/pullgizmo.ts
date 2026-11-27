@@ -65,14 +65,18 @@ export class PullGizmo {
   private fields: TypedFields | null = null;
   private released = false;
 
-  constructor(
-    scene: THREE.Scene,
-    private readonly camera: () => THREE.Camera,
-    private readonly dom: HTMLElement,
-    private readonly pixelSizeAt: (p: THREE.Vector3) => number,
-    private readonly manipulator: Manipulator,
-    private readonly state: PullDirection,
-  ) {
+  private readonly camera: () => THREE.Camera;
+  private readonly dom: HTMLElement;
+  private readonly pixelSizeAt: (p: THREE.Vector3) => number;
+  private readonly manipulator: Manipulator;
+  private readonly state: PullDirection;
+
+  constructor(scene: THREE.Scene, camera: () => THREE.Camera, dom: HTMLElement, pixelSizeAt: (p: THREE.Vector3) => number, manipulator: Manipulator, state: PullDirection) {
+    this.camera = camera;
+    this.dom = dom;
+    this.pixelSizeAt = pixelSizeAt;
+    this.manipulator = manipulator;
+    this.state = state;
     this.group.renderOrder = 10;
     for (let i = 0; i < 2; i++) {
       const arc = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ depthTest: false, transparent: true, opacity: REST_OPACITY }));
