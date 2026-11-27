@@ -62,29 +62,55 @@ test("dragging an axis cube outward scales only that axis, following the pointer
   m.cancel();
 });
 
-test("Shift or Ctrl+click adds a second cube so one drag scales both by the same ratio", () => {
+test("picking two cubes with Shift or Ctrl shows one grip between them that scales both; the cubes themselves stay single-axis", () => {
   const { m, calls } = build([CUBES[0], CUBES[1], CUBES[2], CUBES[3]].map((c, i) => (i === 1 ? { ...c, value: 2 } : c)));
   const a = at(m, 0), b = at(m, 1);
   m.down(press(a));
   m.up(press(a)); // a plain click picks the cube
   assert.ok(m.scaleSelection.has("sx"));
+  assert.equal(m.items.length, 4); // one picked cube: no grip yet
   m.down(press(b, { shiftKey: true }));
   m.up(press(b, { shiftKey: true }));
   assert.ok(m.scaleSelection.has("sx") && m.scaleSelection.has("sy"));
   assert.equal(calls.length, 0); // clicking changes no value
+  m.update();
+  const grip = m.items.find((i) => i.info.together);
+  assert.ok(grip, "a grip appears");
+  assert.equal(m.items.length, 5);
+  // it sits at the midpoint between the two cubes, neutral
+  const mid = new THREE.Vector3(...m.items[0].info.anchor).add(new THREE.Vector3(...m.items[1].info.anchor)).multiplyScalar(0.5);
+  assert.ok(new THREE.Vector3(...grip.info.anchor).distanceTo(mid) < 1e-6);
+  assert.equal(handleColors(grip.info).rest, 0xc8ccd4);
+  // dragging a picked cube is still a single-axis scale
   m.down(press(a));
   m.move(press(m.screen(new THREE.Vector3(...m.items[0].info.anchor).multiplyScalar(1.5))));
+  assert.deepEqual(calls[calls.length - 1].linked, {});
+  m.cancel();
+  // dragging the grip scales both by the same ratio and the cubes move with it
+  const g = m.screen(new THREE.Vector3(...grip.info.anchor));
+  assert.equal(m.hit(press(g)), grip);
+  m.down(press(g));
+  m.move(press(m.screen(new THREE.Vector3(...grip.info.anchor).multiplyScalar(1.5))));
+  m.update();
   const last = calls[calls.length - 1];
   assert.equal(last.param, "sx");
   const ratio = last.value / 1;
-  assert.ok(ratio > 1.4 && ratio < 1.6);
+  assert.ok(ratio > 1.4 && ratio < 1.6, String(ratio));
   assert.ok(Math.abs(last.linked.sy - 2 * ratio) < 1e-9);
   assert.equal(last.linked.sz, undefined);
+  assert.ok(m.items[0].travel > 0 && m.items[1].travel > 0, "the picked cubes follow the grip");
   m.cancel();
-  // a plain press on a cube outside the selection starts over with it alone
+  m.update();
+  assert.equal(m.items[0].travel, 0);
+  // Escape lets go of the picks and removes the grip
+  assert.equal(m.escape(), true);
+  assert.equal(m.scaleSelection.size, 0);
+  assert.ok(!m.items.some((i) => i.info.together));
+  assert.equal(m.escape(), false);
+  // a plain press on a cube outside the picked ones starts over with it alone
   m.down(press(at(m, 2)));
   m.up(press(at(m, 2)));
-  assert.ok(!m.scaleSelection.has("sx") && m.scaleSelection.has("sz"));
+  assert.ok(m.scaleSelection.has("sz") && m.scaleSelection.size === 1);
 });
 
 test("Ctrl+click takes a picked cube out again", () => {
@@ -93,7 +119,6 @@ test("Ctrl+click takes a picked cube out again", () => {
   sel.click("sy", true);
   sel.click("sy", true);
   assert.ok(sel.has("sx") && !sel.has("sy"));
-  assert.deepEqual(sel.linked({ param: "sx", value: 1 }, 2, [{ param: "sx", value: 1 }]), {}); // alone: nothing linked
 });
 
 test("the uniform cube sets the all-axes factor", () => {

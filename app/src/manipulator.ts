@@ -7,9 +7,9 @@ import { TypedFields } from "./typedentry.ts";
 import { projectOnSegment } from "./segmentmath.ts";
 import { mirrorEnd, segmentPx } from "./pushpullhit.ts";
 import { isPushPullArrow, pickScore, grabFraction, handleColors, handleValue, snappedIndex } from "./handlemath.ts";
-import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, COLOR_SNAPPED, HOVER_SCALE, ACTIVE_SCALE } from "./gizmostyle.ts";
+import { SCALE_REF_PX, ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, COLOR_SNAPPED, HOVER_SCALE, ACTIVE_SCALE } from "./gizmostyle.ts";
 import { piePoint } from "./piegizmo.ts";
-import { ScaleSelection, fitScaleCube, isScaleCube } from "./gizmoscale.ts";
+import { ScaleSelection, fitScaleCube, gripInfo, isScaleCube, pickedAxisCubes } from "./gizmoscale.ts";
 import { ARROW_LENGTHS, arrowLength, layOutArrow } from "./gizmoarrow.ts";
 import { screenPoint } from "./gizmoscreen.ts";
 import { placeAxisLine, refitRotationRing, writeLabel } from "./manipulatorframe.ts";
@@ -107,6 +107,45 @@ export class Manipulator {
     const parent = dom.parentElement!;
     if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
     parent.append(this.layer);
+    if (typeof window !== "undefined") {
+      // Escape lets go of the picked scale cubes first (before the tool form sees it and closes).
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && this.escape()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }, true);
+    }
+  }
+
+  /** Let go of the picked scale cubes (and the grip that scales two); false when none were picked or a handle is being dragged. */
+  escape(): boolean {
+    if (this.active || !this.scaleSelection.size) return false;
+    this.scaleSelection.clear();
+    this.syncScaleGrip();
+    return true;
+  }
+
+  /** Show the grip that scales two picked axis cubes together while exactly two are picked, and none otherwise. */
+  syncScaleGrip() {
+    const old = this.items.find((i) => i.info.together);
+    const picked = pickedAxisCubes(this.items.map((i) => i.declared ?? i.info), this.scaleSelection);
+    const pair = picked.length === 2 ? picked.map((c) => c.param) : null;
+    if (old && pair && old.info.together!.join() === pair.join()) return; // the same two cubes: the grip stays
+    if (old) {
+      this.removeItem(old);
+      if (this.hot === old) this.hot = null;
+    }
+    if (pair) this.items.push(buildHandle(this, gripInfo(picked[0], picked[1])));
+  }
+
+  private removeItem(item: Item) {
+    this.root.remove(item.group);
+    if (item.axis) this.root.remove(item.axis);
+    item.axis?.traverse(dispose);
+    item.group.traverse(dispose);
+    item.label.remove?.();
+    this.items = this.items.filter((i) => i !== item);
   }
 
   get dragging(): boolean {
@@ -144,6 +183,7 @@ export class Manipulator {
     for (const info of shown) {
       this.items.push(buildHandle(this, info));
     }
+    this.syncScaleGrip();
   }
 
   /** Show or hide the scale cubes (the other handles stay). */
@@ -184,6 +224,12 @@ export class Manipulator {
         const fit = fitScaleCube(item.declared as Required<Pick<HandleInfo, "anchor" | "direction" | "scale" | "radial">>, this.pixelSizeAt(new THREE.Vector3(...item.declared.radial!.slice(0, 3) as [number, number, number])));
         item.info.anchor = fit.anchor;
         item.info.scale = fit.scale;
+        if (isScaleCube(item.info) && !item.info.together && item !== this.active?.item) {
+          // The cubes of a pair move with its grip, so they stay in step with it.
+          const grip = this.active?.item.info;
+          const ratio = grip?.together?.includes(item.info.param) && grip.value ? handleValue(grip, this.active!.item.travel) / grip.value : 1;
+          item.travel = (ratio - 1) * this.pixelSizeAt(new THREE.Vector3(...item.declared.radial!.slice(0, 3) as [number, number, number])) * SCALE_REF_PX;
+        }
       }
       if (item.baseDirection && this.active?.item.info.arc && this.active.item.info.param === item.info.turnedBy) reaim(this, item, this.active.item);
       const { info, group } = item;

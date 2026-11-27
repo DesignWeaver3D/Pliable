@@ -12,7 +12,7 @@ export function isUniformCube(info: Pick<HandleInfo, "kind" | "radial">): boolea
   return info.kind === "scale" && !!info.radial && info.radial[3] === 0;
 }
 
-/** A scale cube kept at its fixed screen distance from its center (an axis cube) and its factor per unit of travel set so that the cube follows the pointer:
+/** A scale cube kept at its fixed screen distance from its center (an axis cube, or the grip of two) and its factor per unit of travel set so that the cube follows the pointer:
  *  `info` is the handle as declared; the result has the new anchor and scale. */
 export function fitScaleCube(info: Pick<HandleInfo, "anchor" | "direction" | "scale" | "radial">, pixelSize: number): { anchor: [number, number, number]; scale: number } {
   const [cx, cy, cz, px] = info.radial!;
@@ -20,7 +20,7 @@ export function fitScaleCube(info: Pick<HandleInfo, "anchor" | "direction" | "sc
   const reach = pixelSize * px;
   return {
     anchor: [cx + (info.direction[0] / unit) * reach, cy + (info.direction[1] / unit) * reach, cz + (info.direction[2] / unit) * reach],
-    scale: 1 / (pixelSize * SCALE_REF_PX),
+    scale: 1 / (pixelSize * (px > 0 ? px : SCALE_REF_PX)),
   };
 }
 
@@ -60,18 +60,40 @@ export class ScaleSelection {
   keepOnly(shown: readonly string[]) {
     for (const p of [...this.params]) if (!shown.includes(p)) this.params.delete(p);
   }
-
-  /** The other cubes' values while `dragged` is dragged to `value`: each keeps its own factor times the ratio of the dragged cube's change (empty unless the dragged cube is selected with another). */
-  linked(dragged: Pick<HandleInfo, "param" | "value">, value: number, cubes: readonly Pick<HandleInfo, "param" | "value" | "min" | "max">[]): Record<string, number> {
-    const out: Record<string, number> = {};
-    if (!this.params.has(dragged.param) || this.params.size < 2 || !dragged.value) return out;
-    const ratio = value / dragged.value;
-    for (const cube of cubes) {
-      if (cube.param === dragged.param || !this.params.has(cube.param)) continue;
-      const next = cube.value * ratio;
-      out[cube.param] = Math.min(cube.max ?? Infinity, Math.max(cube.min ?? -Infinity, next));
-    }
-    return out;
-  }
 }
 
+/** The picked axis cubes' parameters, in the order of the cubes given. */
+export function pickedAxisCubes<T extends Pick<HandleInfo, "param" | "kind" | "radial" | "together">>(cubes: readonly T[], selection: ScaleSelection): T[] {
+  return cubes.filter((c) => isScaleCube(c) && !isUniformCube(c) && !c.together && selection.has(c.param));
+}
+
+/** The grip that scales two picked axis cubes together: at the midpoint between the two cubes (on the diagonal of the plane their axes span), neutral, and dragged
+ *  along that diagonal; it sets the first cube's parameter and the second follows by the same ratio. */
+export function gripInfo(a: HandleInfo, b: HandleInfo): HandleInfo {
+  const d = a.direction.map((v, i) => v + b.direction[i]);
+  const length = Math.hypot(...d) || 1;
+  const direction = d.map((v) => v / length) as [number, number, number];
+  const radial = a.radial!;
+  const at = (k: number) => radial[k] + direction[k] * radial[3] * (length / 2);
+  return {
+    ...a,
+    label: `${a.label} + ${b.label.replace(/^Scale /, "")}`,
+    anchor: [at(0), at(1), at(2)],
+    direction,
+    radial: [radial[0], radial[1], radial[2], (radial[3] * length) / 2],
+    together: [a.param, b.param],
+    links: [],
+  };
+}
+
+/** The value of each other cube of a grip's pair while the grip is dragged to `value`: its own factor times the grip's change. Empty for a handle that is not a grip. */
+export function togetherValues(dragged: Pick<HandleInfo, "param" | "value" | "together">, value: number, cubes: readonly Pick<HandleInfo, "param" | "value" | "min" | "max">[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!dragged.together || !dragged.value) return out;
+  const ratio = value / dragged.value;
+  for (const cube of cubes) {
+    if (cube.param === dragged.param || !dragged.together.includes(cube.param)) continue;
+    out[cube.param] = Math.min(cube.max ?? Infinity, Math.max(cube.min ?? -Infinity, cube.value * ratio));
+  }
+  return out;
+}

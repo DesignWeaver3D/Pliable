@@ -67,6 +67,8 @@ export interface HandleInfo {
   /** A turn arc of this many degrees (0 or missing: the usual 120) that is dragged by the pointer's true angle about `axis` (see gizmorotate.ts), not along its tangent line. */
   span?: number;
   /** A scale cube: the point (x, y, z) it is scaled about and the pixels it sits from that point along `direction` (0: on the point, the uniform cube). See gizmoscale.ts. */
+  /** The grip that scales two picked cubes together (made by the view, never by the core): the parameters of those cubes; dragging it scales them by the same ratio. */
+  together?: string[];
   radial?: [number, number, number, number] | null;
   /** A rotation handle drawn as a pie slice about its axis (see piegizmo.ts), and a number shown over its anchor that the wheel and typing change (no grip). */
   pie?: boolean;
