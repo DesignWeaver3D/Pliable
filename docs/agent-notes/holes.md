@@ -1,0 +1,1 @@
+Boss Editor grips: the card opens without a first preview, so the grips come from the selection handles (holeHandleTool), which knew edit_hole but not edit_boss. Fixed in app/src/main.ts. Core unchanged (core tests not rerun).
