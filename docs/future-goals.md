@@ -51,6 +51,10 @@ Suggested order:
 
 Left out on purpose: Semgrep, Bandit and Gosec (overlap with CodeQL), Gitleaks and TruffleHog (GitHub secret scanning covers it), OSV-Scanner and Trivy (Dependabot alerts cover the same advisories; no container is shipped), SBOMs and commit signing (more useful for larger projects).
 
+## Defeature chip for a whole hole or boss (added 2026-11-27)
+
+Owner (2026-11-27): "Sounds like both options could be supported cleanly." Removing a whole hole or boss lives in the Hole Editor and Boss Editor (row "Boss Editor with Remove" in `progress.md`), and Defeature stays literal. Later, once the shared finder and the editors exist, Defeature could offer a chip, off by default, "Whole hole" or "Whole boss", shown only when the selected faces belong to a detected feature larger than the selection; it would highlight the extra faces before applying, like the related-face chips, and call the same finder as the editors (never a second copy). The finder cannot tell two separate coaxial pockets from a real counterbore in a model with no history, so the highlight and the off default are the safeguard. Build it only if the editor route proves too slow.
+
 ## Ideas (not built; the owner picks what becomes a row)
 
 Ideas from the local research notes in `docs/research/` (untracked), written in our own words, by behavior only. Nothing here is approved or scheduled. Questions they raise go to [author-guidance.md](author-guidance.md) only if a choice is needed.
