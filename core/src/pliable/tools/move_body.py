@@ -21,7 +21,7 @@ from .scale_body import LIMITS, _scale_axes
 TURN_SPAN = 80.0  # the width of a turn arc in degrees: 5 degrees clear of each of the two axes it lies between
 
 
-SCALE_CUBE_PX = 105.0  # an axis scale cube sits this many pixels from the center, on the side opposite its move arrow, outside the 80 pixel arrows and the turn arcs
+SCALE_CUBE_PX = 115.0  # an axis scale cube sits this many pixels from the center, on the side opposite its move arrow, clear of the 80 pixel turn arcs (see gizmostyle.ts)
 SCALE_PARAMS = ("sx", "sy", "sz", "su")
 
 

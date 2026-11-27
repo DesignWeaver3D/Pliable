@@ -46,7 +46,7 @@ test("dragging follows the true angle about the axis, not a straight line", () =
   const { m, calls } = build([arc()]);
   const item = m.items[0];
   const centre = new THREE.Vector3(...item.info.ring.slice(0, 3));
-  const radius = view.pixelSizeAt(centre) * 58;
+  const radius = view.pixelSizeAt(centre) * 80;
   const at = (deg) => m.screen(new THREE.Vector3(Math.cos((deg * Math.PI) / 180) * radius, Math.sin((deg * Math.PI) / 180) * radius, 0));
   const start = at(225);
   assert.ok(m.down({ clientX: start.x, clientY: start.y, button: 0 }));
@@ -64,7 +64,7 @@ test("typed degrees are applied as the value", () => {
   const { m, calls } = build([arc({ value: 10 })]);
   const item = m.items[0];
   const centre = new THREE.Vector3(...item.info.ring.slice(0, 3));
-  const radius = view.pixelSizeAt(centre) * 58;
+  const radius = view.pixelSizeAt(centre) * 80;
   const p = m.screen(new THREE.Vector3(Math.cos((225 * Math.PI) / 180) * radius, Math.sin((225 * Math.PI) / 180) * radius, 0));
   m.down({ clientX: p.x, clientY: p.y, button: 0 });
   for (const key of ["4", "5"]) m.key({ key });

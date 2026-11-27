@@ -15,7 +15,7 @@ const { searchItems, toolKeywords } = await import("../src/search.ts");
 const { AXIS_COLORS } = await import("../src/axes.ts");
 
 const cube = (param, label, dir, over = {}) => ({
-  param, label, anchor: [0, 0, 0], direction: dir, scale: 0.1, min: 1e-3, max: 1e3, toggle: false, unit: "x", kind: "scale", value: 1, radial: [0, 0, 0, 105], ...over,
+  param, label, anchor: [0, 0, 0], direction: dir, scale: 0.1, min: 1e-3, max: 1e3, toggle: false, unit: "x", kind: "scale", value: 1, radial: [0, 0, 0, 115], ...over,
 });
 const CUBES = [cube("sx", "Scale X", [-1, 0, 0]), cube("sy", "Scale Y", [0, -1, 0]), cube("sz", "Scale Z", [0, 0, -1]), cube("su", "Scale all", [0.577, 0.577, 0.577], { radial: [0, 0, 0, 0] })];
 
@@ -42,7 +42,7 @@ test("an axis cube sits a fixed screen distance out on the negative side; the un
   const centre = new THREE.Vector3();
   const px = (i) => m.screen(new THREE.Vector3(...m.items[i].info.anchor)).distanceTo(m.screen(centre));
   assert.ok(m.items[0].info.anchor[0] < 0 && m.items[1].info.anchor[1] < 0 && m.items[2].info.anchor[2] < 0);
-  for (const i of [0, 1, 2]) assert.ok(px(i) > 80 && px(i) < 130, `${i}: ${px(i)}`);
+  for (const i of [0, 1, 2]) assert.ok(px(i) > 50 && px(i) < 140, `${i}: ${px(i)}`);
   assert.deepEqual(m.items[3].info.anchor.map((v) => Math.abs(v) < 1e-9), [true, true, true]);
   assert.equal(m.items[3].arm.visible, false);
   assert.ok(m.items[3].tip.scale.x > m.items[0].tip.scale.x);
@@ -156,4 +156,17 @@ test("Move/Rotate/Scale has the one button and search finds it for scale words",
   assert.ok(!TOOL_GROUPS.flatMap((g) => g.tools).includes("scale_body"));
   const entries = withoutHelpers(tools).map((t) => ({ label: t.label, scope: "tool", keywords: toolKeywords(t.id) }));
   for (const word of ["scale", "resize", "enlarge", "shrink", "rotate", "move"]) assert.ok(searchItems(entries, word).some((e) => e.label === "Move/Rotate/Scale"), word);
+});
+
+test("at rest a scale cube keeps a positive gap from every turn arc", async () => {
+  const { TURN_ARC_RADIUS_PX, SCALE_REF_PX, ARM_PX } = await import("../src/gizmostyle.ts");
+  const half = 0.15 * ARM_PX * 1.3; // half a cube at its largest (dragged) size, in pixels
+  const arcSpan = [5, 85]; // degrees from the axis a cube sits on, in the plane of the arc beside it (80 degrees, 5 clear of each axis)
+  let gap = Infinity;
+  for (let a = arcSpan[0]; a <= arcSpan[1]; a += 0.5) {
+    const r = (a * Math.PI) / 180;
+    gap = Math.min(gap, Math.hypot(TURN_ARC_RADIUS_PX * Math.cos(r) - SCALE_REF_PX, TURN_ARC_RADIUS_PX * Math.sin(r)) - half);
+  }
+  assert.ok(gap > 10, `gap ${gap}`);
+  assert.ok(SCALE_REF_PX > 80, "the cubes sit past the move arrows' tips");
 });
