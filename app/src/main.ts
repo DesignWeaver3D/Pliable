@@ -295,6 +295,17 @@ function dragToolFor(sels: Sel[]): ToolInfo | null {
   return candidates.find((t) => t.id === armedTool) ?? candidates[0] ?? null;
 }
 
+/** The strip button that lights: the tool whose parameters the panel shows (the Hole Editor's sections count for its button, a combined tool's mode for its group), else the armed tool. */
+function activeStripToolId(): string | undefined {
+  if (toolPanel.isOpen) {
+    const id = toolPanel.openToolId!;
+    const editor = holeEditor.shownEditor(id);
+    return editor ?? modeGroupOf(id)?.id ?? id;
+  }
+  if (pushPullCard.isOpen) return "push_pull";
+  return armedTool ?? undefined;
+}
+
 /** The hole, boss or cut tool whose axis handles show for a selected hole face or rim, boss wall (or the wall of a square or slot cut) (none while a drag tool is armed). */
 function holeHandleTool(sels: Sel[]): ToolInfo | null {
   if (armedTool !== null || sels.length !== 1) return null;
@@ -395,7 +406,7 @@ const { renderToolbar } = createToolStrip({
     if (fitsSelection(tool)) return armTool(tool, "strip");
     void settleOpenArray().then(() => { if (waitForSelection(tool)) toolPanel.close(); }); // dimmed: waits for its selection, as in the drawer
   },
-  dragToolFor: (sels) => dragToolFor(sels),
+  activeToolId: () => activeStripToolId(),
   helperSignature: () => helperSignature(),
   selectionHelpers: () => selectionHelpers(),
   renderChips: () => renderChips(),
@@ -650,6 +661,7 @@ const pushPullCard = createPushPullCard({
   viewport, el: $("ppcard"), selection: () => app.currentSels, armedTool: () => armedTool,
   pickFace: () => pickItemInView("face", "Up to face: click the face to pull up to"),
   interactionDefault: () => tools.find((t) => t.id === "push_pull")?.interaction ?? null,
+  changed: () => renderToolbar(), // the strip lights the button of the card now shown
 });
 const itemDrag = createItemDrag({
   viewport, core, status, latency, dimLabel: $("dim"), measurePanel, dimensionOverlay,
@@ -1485,6 +1497,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     }
     renderChips();
     updateDivideFrame();
+    renderToolbar(); // the strip lights the button of the form now shown
   },
   async settleOpenForm() {
     await settleOpenArray();

@@ -181,6 +181,7 @@ Seeded on 2026-10-20 from the owner's statements in the decisions log. The owner
 ## Layout
 
 - The tool strip is fixed at top center. The context strip has no box behind it, fills each row from the left, spans from the bodies list to the nav cube group, wraps to two rows, and shows "... More" only when a third row would be needed.
+- A tool strip button is lit exactly while its tool's parameters are shown in the panel (the Push/Pull card, the Hole Editor or Boss Editor sections, a combined tool's mode, any tool form), and carries no extra word. (owner, 2026-11-27)
 - The Tools handle sits on the left edge of the 3D view.
 - The names of the selected objects are shown in the Selection Information section of the parameters panel, under its heading and above the measurements, also while the measurements are hidden (the old bottom-right line is gone; the panel's header is left empty for later). Bodies are listed by name; faces, edges and vertices as "body: face 12, face 14", grouped by owning body and counted past three ("bracket: 4 faces") with the whole list in the tooltip; a global axis is added as "X axis"; in a sketch the points and curves are named by kind and count. (owner, 2026-11-15)
 - The top bar's status line: an error or warning stays until it is clicked or another error or warning replaces it, and a plain message never replaces an unread one; a plain message fades after about 6 seconds unless a tool, a sketch or a connection attempt is still using it. (owner, 2026-11-15)

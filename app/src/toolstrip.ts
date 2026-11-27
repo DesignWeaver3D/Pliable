@@ -27,7 +27,8 @@ export interface StripDeps {
   usableTools(): ToolInfo[];
   /** A strip button was pressed: the tool starts, or waits for the selection it needs (the drawer's rule). */
   startTool(tool: ToolInfo): void;
-  dragToolFor(sels: Sel[]): ToolInfo | null;
+  /** The id of the button whose tool's parameters are shown in the panel (or that is armed), if any. */
+  activeToolId(): string | undefined;
   helperSignature(): string;
   selectionHelpers(): HTMLButtonElement[];
   renderChips(): void;
@@ -124,7 +125,7 @@ export function createToolStrip(d: StripDeps) {
     d.toolbar.classList.remove("sketching");
     d.renderChips();
     const usable = new Set(d.usableTools().map((t) => t.id));
-    const active = d.dragToolFor(d.selection())?.id;
+    const active = d.activeToolId();
     const grouping = groupingFor(d.selection());
     const helperKey = d.helperSignature();
     const room = stripWidthAvailable(d);

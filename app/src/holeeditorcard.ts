@@ -84,6 +84,11 @@ export function createHoleEditor(d: HoleEditorDeps) {
       if (show(reply, sels, true, want)) return null;
       return want === "boss" ? "Boss Editor: select the round wall of a boss to edit it" : "Hole Editor: select a flat face for a new hole, or a hole to edit it";
     },
+    /** The editor button the open form belongs to ("hole_editor" or "boss_editor"), or null when the form is not one of the editor's sections. */
+    shownEditor(openToolId: string): string | null {
+      if (!d.toolPanel().isCard || !sections.some((s) => s.tool === openToolId)) return null;
+      return kind === "boss" ? "boss_editor" : "hole_editor";
+    },
     /** The header drawn above the fields of a tool opened as a card (null for a tool that has no section). */
     header(tool: ToolInfo): HTMLElement | null {
       if (!sections.some((s) => s.tool === tool.id)) return null;

@@ -15,6 +15,8 @@ export interface PushPullWireDeps {
   pickFace(): Promise<number | null>;
   /** The Push/Pull tool's default body interaction, from its tool info. */
   interactionDefault(): Interact | null;
+  /** The card opened or closed. */
+  changed?(): void;
 }
 
 export function createPushPullCard(d: PushPullWireDeps): PushPullCard {
@@ -31,6 +33,7 @@ export function createPushPullCard(d: PushPullWireDeps): PushPullCard {
     },
     pickTarget: d.pickFace,
     interactionDefault: d.interactionDefault,
+    changed: d.changed,
     // A typed distance runs the same preview and commit as a drag of that length (itemdrag.ts), from the selection the card was opened on.
     previewDistance: (value) => viewport.onItemDrag(d.selection(), value, "move", d.el.getBoundingClientRect().left - 80, d.el.getBoundingClientRect().top + 40),
     applyDistance: (value) => viewport.onItemDrag(d.selection(), value, "end"),
