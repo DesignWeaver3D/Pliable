@@ -7,7 +7,7 @@ import type { HandleInfo } from "./tools.ts";
 import { roundValue, showNumber } from "./precision.ts";
 import { decimalChar } from "./numberformat.ts";
 import { parseExpression } from "./formula.ts";
-import { ARM_PX, MOVE_ARM_PX, COLOR, COLOR_HOT, COLOR_TOGGLE, COLOR_RESIZE, COLOR_RESIZE_HOT, SNAP_DEGREES, SNAPPED_DEGREES } from "./gizmostyle.ts";
+import { ARM_PX, MOVE_ARM_PX, ARROW_TIP_OFFSET, COLOR, COLOR_HOT, COLOR_TOGGLE, COLOR_RESIZE, COLOR_RESIZE_HOT, SNAP_DEGREES, SNAPPED_DEGREES } from "./gizmostyle.ts";
 export * from "./gizmostyle.ts"; // the constants live in gizmostyle.ts; importers keep using handlemath.ts (or manipulator.ts)
 
 /** Whether a handle is the push/pull arrow (the one the direction gizmo sits on). */
@@ -29,7 +29,7 @@ export function pickScore(distPx: number, kind: string | undefined, t: number): 
 export function grabFraction(kind: string | undefined, toggle: boolean | undefined): number | null {
   if (toggle) return null;
   if (kind === "resize") return 0;
-  if (kind === "move") return (MOVE_ARM_PX / ARM_PX - 0.21) / (MOVE_ARM_PX / ARM_PX);
+  if (kind === "move") return (MOVE_ARM_PX / ARM_PX - ARROW_TIP_OFFSET) / (MOVE_ARM_PX / ARM_PX);
   return null;
 }
 

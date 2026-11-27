@@ -8,8 +8,9 @@ import { TypedFields } from "./typedentry.ts";
 import { projectOnSegment } from "./segmentmath.ts";
 import { mirrorEnd, segmentPx } from "./pushpullhit.ts";
 import { isPushPullArrow, pickScore, grabFraction, handleColors, handleValue, typedShown, formatValue, snappedIndex, refitRing } from "./handlemath.ts";
-import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, MOVE_ARM_PX, ARC_RADIUS_PX, ARC_REST_OPACITY, COLOR_SNAPPED, RING_VIEW_FRACTION, HOVER_SCALE, ACTIVE_SCALE, LABEL_TYPING_OUTLINE } from "./gizmostyle.ts";
+import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, ARC_RADIUS_PX, ARC_REST_OPACITY, COLOR_SNAPPED, RING_VIEW_FRACTION, HOVER_SCALE, ACTIVE_SCALE, LABEL_TYPING_OUTLINE } from "./gizmostyle.ts";
 import { piePoint } from "./piegizmo.ts";
+import { ARROW_LENGTHS, arrowLength, layOutArrow } from "./gizmoarrow.ts";
 import { arcDistance, buildHandle, drawPie, reaim, turnArc } from "./manipulatorbuild.ts";
 import { gridStart } from "./manipulatorgrid.ts";
 import { cancelHandle, finishHandle, handleDown, handleKey, handleMove, handleUp } from "./manipulatordrag.ts";
@@ -191,16 +192,8 @@ export class Manipulator {
       }
       const size = this.pixelSizeAt(pos) * ARM_PX;
       group.scale.setScalar(size);
-      if (info.kind === "move") {
-        const ratio = MOVE_ARM_PX / ARM_PX;
-        const dir = new THREE.Vector3(...info.direction);
-        item.arm.scale.setScalar(ratio);
-        item.tip.position.copy(dir).multiplyScalar(ratio - 0.21);
-      } else if (isPushPullArrow(info)) {
-        const dir = new THREE.Vector3(...info.direction);
-        item.arm.scale.setScalar(PUSH_PULL_ARM_RATIO);
-        item.tip.position.copy(dir).multiplyScalar(PUSH_PULL_ARM_RATIO - 0.21);
-      }
+      const length = arrowLength(info);
+      if (length !== ARROW_LENGTHS.plain) layOutArrow(item.tip, item.arm, new THREE.Vector3(...info.direction), length); // the long arrows: move and push/pull
       const hot = item === this.hot || item === this.active?.item;
       const colors = handleColors(info);
       const color = hot ? colors.hot : isPushPullArrow(info) && this.pushPullRest !== null ? this.pushPullRest : colors.rest;
@@ -267,8 +260,7 @@ export class Manipulator {
       }
       const tip = this.tipPoint(item);
       const dir = new THREE.Vector3(...item.info.direction);
-      const move = item.info.kind === "move";
-      const ratio = move ? MOVE_ARM_PX / ARM_PX : isPushPullArrow(item.info) ? PUSH_PULL_ARM_RATIO : 1;
+      const ratio = arrowLength(item.info);
       const reach = this.pixelSizeAt(tip) * ARM_PX * ratio;
       const end = item.info.toggle ? this.screen(tip) : this.screen(tip.clone().addScaledVector(dir, reach));
       // a is the tail (a move arrow's start, a pull handle's grab point) and b the head (a move arrow's tip, a pull handle's arm end).

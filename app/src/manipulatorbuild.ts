@@ -3,7 +3,8 @@ import type { Item } from "./manipulator.ts";
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
 import { handleColors, handleValue, travelFor } from "./handlemath.ts";
-import { AXIS_LINE, AXIS_LINE_OPACITY, HANDLE_OUTLINE, OUTLINE_OPACITY, OUTLINE_SCALE, ARC_HALF_SPAN, ARC_STEPS, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED, LABEL_CSS } from "./gizmostyle.ts";
+import { arrowHeadGeometry, arrowLine, outlinedGrip } from "./gizmoarrow.ts";
+import { ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_HALF_SPAN, ARC_STEPS, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED, LABEL_CSS } from "./gizmostyle.ts";
 import { pieLines, pieTangent } from "./piegizmo.ts";
 import type { Manipulator } from "./manipulator.ts";
 
@@ -11,24 +12,17 @@ import type { Manipulator } from "./manipulator.ts";
 export type HandleBuildContext = Pick<Manipulator, "active" | "layer" | "onDrag" | "root" | "screen">;
 
 export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
-  const material = () => new THREE.MeshBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true });
   const group = new THREE.Group();
   group.renderOrder = 10;
   const dir = new THREE.Vector3(...info.direction);
   group.position.set(...info.anchor);
   const resize = info.kind === "resize" && !info.toggle;
   const arrowhead = info.arrowhead && !info.toggle;
-  const geometry = info.toggle ? new THREE.SphereGeometry(0.17, 16, 12) : resize && !arrowhead ? new THREE.BoxGeometry(0.3, 0.3, 0.3) : new THREE.ConeGeometry(0.16, 0.42, 16);
-  const tip = new THREE.Mesh(geometry, material());
-  tip.renderOrder = 11;
-  // A dark outline so the grip stays visible against light surfaces: a slightly larger back-facing copy drawn just beneath it.
-  const outline = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: HANDLE_OUTLINE, side: THREE.BackSide, depthTest: false, transparent: true, opacity: OUTLINE_OPACITY }));
-  outline.scale.setScalar(OUTLINE_SCALE);
-  outline.renderOrder = 10;
-  tip.add(outline);
+  const geometry = info.toggle ? new THREE.SphereGeometry(0.17, 16, 12) : resize && !arrowhead ? new THREE.BoxGeometry(0.3, 0.3, 0.3) : arrowHeadGeometry();
+  const tip = outlinedGrip(geometry, handleColors(info).rest); // with the dark outline that keeps it visible against light surfaces
   if (arrowhead) {
     tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    tip.position.copy(dir).multiplyScalar(-0.21); // the cone's point sits on the anchor, the end of the dimension line
+    tip.position.copy(dir).multiplyScalar(-ARROW_TIP_OFFSET); // the cone's point sits on the anchor, the end of the dimension line
   } else if (resize) {
     tip.position.copy(dir).multiplyScalar(-0.15); // the grip sits on the anchor, with a thin stem back to the model
   } else if (!info.toggle) {
@@ -39,11 +33,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   }
   // A resize grip's stem runs from the cube back into the model; every other arm points away from its anchor.
   const armEnd = resize ? dir.clone().multiplyScalar(-1) : dir.clone();
-  const arm = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), info.toggle ? new THREE.Vector3() : armEnd]),
-    new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true }),
-  );
-  arm.renderOrder = 10;
+  const arm = arrowLine(new THREE.Vector3(), info.toggle ? new THREE.Vector3() : armEnd, handleColors(info).rest);
   group.add(tip, arm);
   manip.root.add(group);
   let axis: THREE.Group | undefined;

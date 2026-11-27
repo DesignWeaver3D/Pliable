@@ -21,6 +21,8 @@ export const RING_VIEW_FRACTION = 0.5;
 export const TILT_GRAB_PX = 8;
 export const TILT_SPHERE = 1.5;
 export const TILT_ICON_AT = 1;
+/** The cone head of an arrow ends this far (handle lengths) short of its line's end, so its point lands on the end. */
+export const ARROW_TIP_OFFSET = 0.21;
 /** The small sphere at the opening of a hole's axis line, in pixels of radius. */
 export const AXIS_DOT_PX = 4;
 
