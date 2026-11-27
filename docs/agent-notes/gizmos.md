@@ -4,22 +4,21 @@
 - A. Move/Rotate body gizmo: one 80 degree arc per axis (`Handle.span`), true-angle drag, no grip or arrow. Edge form, Push/Pull, pie grip, sketch plane ring untouched. No gizmo pin changed.
 - B. Move/Rotate/Scale: `move_body` (label "Move/Rotate/Scale") gained `sx, sy, sz, su`; order scale, turn, move about the body center. Scale cubes (`kind="scale"`, `Handle.radial`), shown/hidden by a panel button stored in `settings.showScaleCubes`. `scale_body` stays registered, hidden through `COMBINED_TOOL_HELPERS` in layout.ts; search words scale, resize, enlarge, shrink find Move/Rotate/Scale.
 
-## Proposed behavior.md lines
-- When Move/Rotate/Scale is open on a body, each axis has one 80 degree arc in the plane square to that axis, in the axis color, 5 degrees clear of the two other axes and on the side opposite the move arrows; there is no grip or arrow: hovering lights the arc, grabbing it turns the body about that axis through the body's center, following the pointer's true angle around the axis; typed degrees, snapping to nothing, undo and the label work as before.
-- When Move/Rotate/Scale is applied, the body is scaled first, then turned (X, then Y, then Z), then moved, all about the body's center.
-- When Move/Rotate/Scale is open on bodies or faces, a cube in each axis color sits on the negative side of each axis (opposite its move arrow) at a fixed screen distance from the center; dragging it scales that axis about the center (the cube follows the pointer), typing a factor sets it; these are the only cubes in the app with axis colors.
-- When a scale cube is clicked, it is picked (stays lit); Shift or Ctrl+click adds or removes another cube, and dragging a picked cube scales all picked axes by the same ratio (two-axis scale). A plain press on an unpicked cube starts over with that cube.
-- When the neutral larger cube on the gizmo's center is dragged along the diagonal, the Scale all factor changes and the body scales in every direction.
-- When the Hide scale cubes button in the Move/Rotate/Scale panel is pressed, the scale cubes disappear (the fields stay); it becomes Show scale cubes; the choice is remembered between sessions and defaults to shown.
-- When Move/Rotate/Scale is used on edges (or a sketch), there are no scale cubes, no scale fields and no hide button.
-- Scale body has no button, drawer or search entry of its own; searching scale, resize, enlarge or shrink finds Move/Rotate/Scale.
+## Proposed behavior.md lines (final behavior)
+- Move/Rotate/Scale is one tool and one gizmo, and Scale body has no button, drawer or search entry of its own; searching scale, resize, enlarge or shrink finds Move/Rotate/Scale. Its icon is the four-way arrow. Applying scales first, then turns (X, then Y, then Z), then moves.
+- The gizmo is centered on the pivot: the body's center by default, or the picked base point. The move arrows start at the gizmo center (80 pixels long); each axis has one 80 degree turn arc at 80 pixels in the plane square to the axis, in the axis color, 5 degrees clear of the other axes, on the side opposite the arrows, with no grip or arrow: hover lights it and a drag follows the pointer's true angle about the axis (typed degrees work).
+- Scale cubes sit on the negative side of each axis at 115 pixels (outside the arcs, never touching them), one per axis in the axis color (the only colored cubes in the app), plus a larger neutral cube on the center that scales every direction. Dragging a cube scales that axis about the pivot; typing a factor works.
+- Shift or Ctrl+click picks scale cubes; with two picked, a neutral grip appears at the midpoint between them and scales both by the same ratio (the two cubes move along); a picked cube dragged itself stays single-axis. Escape lets go of the picked cubes and the grip.
+- In the Move/Rotate/Scale panel the Pick base point, Clear base point (once a base is picked) and Pick destination point buttons are at the very top, above the move fields; the Hide/Show scale cubes button is just above the scale fields. The hide choice is remembered between sessions and defaults to shown. Edges and kept sketches get no scale cubes, no scale fields and no hide button.
+- Pick base point is one click and ends there: the whole gizmo (arrows, arcs, cubes, grip) moves to that point at once and it is the pivot of the scale and the turn (replaces the line that rotate and scale pivot about the move base point, and the chain of base then destination in line 83). Picking again replaces it; Clear base point returns to the body's center. Pick destination point is a separate optional step: it fills the move by the vector from the base point (the body's center when none) to the clicked point.
+- When Apply is pressed while a point pick is still waiting, the tool is applied and the pick ends; no other mode starts.
 
 ## Decisions made (defaults; see questions)
 - Arc anchor stays at the 225 degree middle of its quadrant; during a drag the arc swings with the pointer, after release it returns home (the handles are recomputed with the new angle).
 - Scale pivot is the body's own center (what rotation already used); a picked base point only moves the arrows (unchanged), it does not become the scale pivot.
 - Params are sx, sy, sz and su (all-axes), final factor per axis = s? * su, instead of scale_body's Uniform/Non-uniform selector (toolformscale.ts stays for scale_body): the gizmo needs per-axis and all-axis at once. Limits 0.001..1000 as in Scale body.
 - Axis cubes sit 70 px from the center (SCALE_REF_PX); the cube follows the pointer 1:1 (factor change = travel / 70 px). Picked cubes other than the dragged one stay in place while dragging.
-- Uniform cube: neutral gray, 1.6 times larger, on the center, dragged along the (1,1,1) diagonal.
+- Uniform cube: neutral gray, 1.6 times larger, on the center, dragged along the (1,1,1) diagonal (owner: stays as is).
 - Picked cubes stay lit (hover color) and show their labels; hover is the usual white (axis cubes) or orange (uniform).
 - Non-uniform scale uses Scale body's GTransform, which refuses some shapes ("failed on this shape"): same limit as before, seen on the demo bracket.
 
@@ -43,3 +42,12 @@ Nothing open. Possible follow-ups: owner answers to the questions in the report;
 - Replace the Move/Rotate/Scale pivot line: when a base point is picked, the whole gizmo (arrows, arcs, cubes) sits on it and the scale and the turn are about it; without one they are about each body's own center.
 - When two scale cubes are picked, a neutral grip appears at the midpoint between them and scales both axes together (the two cubes move with it); Escape lets go of the picked cubes.
 - When Apply is pressed while Pick destination point is waiting, the tool is applied and the pick ends; no other mode starts.
+
+### Icon alternatives
+- Implemented: the four-way arrow alone (a new base shape "quad" in icons.ts, drawn like the other icons: thin strokes, round arrowheads, no mark).
+- Alternative for the owner to pick: the four-way arrow with a small scale mark in the lower right corner: two short corner brackets (an L and a mirrored L) around the arrow's lower right quadrant, as the resize tools' scale mark does on their base shapes. It would read as "move and scale" but costs room at the small sizes.
+
+### Layout and constants (final)
+- Arcs 80 px (TURN_ARC_RADIUS_PX; the edge form keeps 110), arrows 80 px from the center, cubes 115 px (SCALE_CUBE_PX in move_body.py and SCALE_REF_PX in gizmostyle.ts, keep equal); a page test checks the positive gap between cubes and arcs.
+- The pick buttons are placed by pivotPicks in toolformplace.ts only for tools with a pivot; the other tools keep their pick buttons below the fields. Moving the picks to the top for every tool would be the simpler consistent choice (a one-line change in placementPicks and the old move-vector picks); not done, it changes other tools' forms.
+- The base point pick for tools without a pivot still chains destination after base (unchanged).

@@ -130,7 +130,7 @@ function pivotPicks(f: FormParts) {
       ? "Click where the base point goes (the body's center when no base is picked); the move is the destination minus that point"
       : "Click where the base point goes; the move is the destination minus the base (the origin unless a base is picked)";
     pickDest.addEventListener("click", () => void pickDestination());
-    buttons.before(pickBase, ...(pivots ? [clear] : []), pickDest, note);
+    (f.rowOf[vector[0]] ?? buttons).before(pickBase, clear, pickDest, note); // Move/Rotate/Scale: the picks sit at the top, above the move, turn and scale fields
   }
 }
 
