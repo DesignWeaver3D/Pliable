@@ -1288,6 +1288,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     }
   },
   tools: () => listedTools(),
+  gizmoCenter: () => viewport.manipulator.items.find((i) => i.info.param === "dx")?.info.anchor ?? null,
   scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),

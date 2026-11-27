@@ -25,5 +25,5 @@ export function scaleCubes(f: FormParts) {
     show();
   });
   show();
-  f.buttons.before(button);
+  (f.rowOf.sx ?? f.buttons).before(button); // just above the scale fields
 }

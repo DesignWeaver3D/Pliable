@@ -61,6 +61,8 @@ export interface ToolPanelHost {
   anchors?(tool: ToolInfo, values: Record<string, ParamValue>): Promise<AnchorInfo[]>;
   /** Called before another tool's form replaces the open one: may ask what to do with it (an unapplied array). */
   settleOpenForm?(): Promise<void>;
+  /** Where the move arrows of the shown gizmo start (the body's center plus the move now), or null when no gizmo is shown. */
+  gizmoCenter?(): number[] | null;
   /** Whether the open tool's selection can be scaled (not edges, not a sketch): Move/Rotate/Scale hides its scale fields and button when it cannot. */
   scaleAvailable?(): boolean;
   /** The open form changed (opened or closed). */
