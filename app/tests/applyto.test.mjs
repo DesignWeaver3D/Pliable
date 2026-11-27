@@ -41,8 +41,3 @@ test("the choice follows a changing selection", () => {
   for (const [sels, bodies, shown] of steps) assert.equal(applyToVisible(sels, false, bodies), shown, JSON.stringify([sels, bodies]));
 });
 
-test("Move/Rotate/Scale has no merge choice; other tools keep theirs", async () => {
-  const { NO_INTERACTION_CHOICE } = await import("../src/interactionlogic.ts");
-  assert.ok(NO_INTERACTION_CHOICE.has("move_body"));
-  for (const id of ["push_pull", "add_box", "mirror", "hole_editor"]) assert.ok(!NO_INTERACTION_CHOICE.has(id), id);
-});

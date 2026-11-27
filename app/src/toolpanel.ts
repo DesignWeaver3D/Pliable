@@ -8,7 +8,7 @@ import { type AnchorInfo, type Vec3 } from "./placepick.ts";
 import { usage, type Surface } from "./usage.ts";
 import { roundValue } from "./precision.ts";
 import { fieldNumber, fieldText } from "./numberfield.ts";
-import { interaction, NO_INTERACTION_CHOICE } from "./interactionlogic.ts";
+import { interaction } from "./interactionlogic.ts";
 import { InteractionChoice } from "./interactionchoice.ts";
 import type { FormParts } from "./toolformparts.ts";
 import { paramRow } from "./toolformrows.ts";
@@ -261,7 +261,6 @@ export class ToolPanel {
     interaction.setReport(null); // a new tool: the last tool's setting no longer applies
     const choice = new InteractionChoice(() => this.schedulePreview(0));
     choice.setTool(tool.interaction);
-    if (NO_INTERACTION_CHOICE.has(tool.id)) choice.el.style.display = "none"; // see interactionlogic.ts
     this.formEl.replaceChildren(header ?? title, ...rows, choice.el, buttons);
     placementPicks(parts);
     moveVectorPicks(parts);

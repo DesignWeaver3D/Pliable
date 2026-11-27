@@ -1,6 +1,6 @@
 /** The shared two-state control for the body interaction setting, shown on the Push/Pull card, the Hole Editor card and the generic tool form of every tool whose
  *  info has an `interaction` default. State and rules are in interactionlogic.ts. */
-import { INTERACT_LABELS, INTERACT_TITLE, interaction, type Interact } from "./interactionlogic.ts";
+import { INTERACT_LABELS, INTERACT_TITLE, INTERACT_HEADING, interaction, type Interact } from "./interactionlogic.ts";
 
 export class InteractionChoice {
   readonly el = document.createElement("div");
@@ -13,7 +13,11 @@ export class InteractionChoice {
   constructor(private readonly onChange: () => void) {
     this.el.className = "row";
     this.el.title = INTERACT_TITLE;
-    this.el.style.cssText = "display:flex;gap:4px";
+    const label = document.createElement("span");
+    label.textContent = INTERACT_HEADING;
+    const group = document.createElement("div");
+    group.style.cssText = "display:flex;gap:4px;flex:1";
+    this.el.append(label, group);
     for (const value of ["this", "others"] as const) {
       const button = document.createElement("button");
       button.type = "button";
@@ -26,7 +30,7 @@ export class InteractionChoice {
         this.onChange();
       });
       this.buttons.set(value, button);
-      this.el.append(button);
+      group.append(button);
     }
     this.unsubscribe = interaction.subscribe(() => {
       if (!this.el.isConnected && this.unsubscribe) return void (this.unsubscribe(), (this.unsubscribe = null)); // the form was replaced
@@ -48,7 +52,9 @@ export class InteractionChoice {
   }
 
   private sync() {
-    this.el.hidden = !interaction.visible(this.toolDefault);
+    const shown = interaction.visible(this.toolDefault);
+    this.el.hidden = !shown;
+    this.el.style.display = shown ? "" : "none"; // the card styles give .row display:flex, which would override the hidden attribute
     const value = interaction.effective(this.toolDefault);
     for (const [id, button] of this.buttons) {
       button.classList.toggle("active", value === id);
