@@ -47,3 +47,18 @@ test("unsubscribe stops the callback", () => {
   s.choose("this");
   assert.equal(n, 0);
 });
+
+test("the control shows only for tools with an interaction default (Move/Rotate/Scale and Mirror have none)", async () => {
+  const { InteractionState } = await import("../src/interactionlogic.ts");
+  const s = new InteractionState();
+  const tools = { push_pull: "this", revolve_face: "this", move_body: undefined, mirror: null };
+  const shown = Object.entries(tools).filter(([, d]) => s.visible(d)).map(([id]) => id);
+  assert.deepEqual(shown, ["push_pull", "revolve_face"]);
+});
+
+test("every text of the control is in one table and the values stay this/others", async () => {
+  const { INTERACT_HEADING, INTERACT_LABELS, INTERACT_TITLE } = await import("../src/interactionlogic.ts");
+  assert.equal(INTERACT_HEADING, "Overlapping bodies");
+  assert.deepEqual(INTERACT_LABELS, { this: "Leave alone", others: "Merge or cut" });
+  assert.match(INTERACT_TITLE, /^Merge into or cut the visible, unlocked bodies this result overlaps/);
+});

@@ -46,3 +46,17 @@ def test_mass_uses_the_bodys_own_density():
     assert next(r["value"] for r in own["items"][0]["rows"] if r["label"] == "Mass") == pytest.approx(24 * 7.85)
     other = session.handle({"type": "measure", "selection": selection, "density": 1240, "densities": {"2": 7850}})
     assert next(r["value"] for r in other["items"][0]["rows"] if r["label"] == "Mass") == pytest.approx(24 * 1.24)
+
+
+def test_move_copy_carries_the_material_and_undo_removes_it_in_one_step():
+    session = make()
+    session.handle({"type": "set_body_material", "body": 1, "material": "copper"})
+    header = decode_binary(session.handle({"type": "tool_commit", "tool": "move_body", "selection": {"bodies": [1]}, "params": {"copy": 1, "dx": 50}}))[0]
+    assert materials(header) == ["copper", "copper"]
+    assert materials(decode_binary(session.handle({"type": "undo"}))[0]) == ["copper"]
+
+
+def test_move_copy_of_a_body_without_material_has_none():
+    session = make()
+    header = decode_binary(session.handle({"type": "tool_commit", "tool": "move_body", "selection": {"bodies": [1]}, "params": {"copy": 1, "dx": 50}}))[0]
+    assert materials(header) == [None, None]

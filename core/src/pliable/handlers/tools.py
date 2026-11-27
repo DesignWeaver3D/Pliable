@@ -21,7 +21,13 @@ from .common import _ms, RequestError
 def copy_namer(topology, result):
     """The `names` function of a run that made copies (OpResult.copies): a copy is named like Duplicate names it, after the body it copies."""
     named = [(solid, f"{topology.bodies.bodies[index].name} copy"[:80]) for solid, index in result.copies]
-    return lambda solid: next((name for copy, name in named if copy.IsSame(solid)), None)
+    materials = [(solid, topology.bodies.bodies[index].material) for solid, index in result.copies]
+
+    def namer(solid):
+        return next((name for copy, name in named if copy.IsSame(solid)), None)
+
+    namer.material = lambda solid: next((material for copy, material in materials if copy.IsSame(solid)), None)  # the copy keeps the material, as Duplicate does (bodies.carry)
+    return namer
 
 
 class ToolHandlers:

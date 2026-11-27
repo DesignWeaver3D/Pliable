@@ -1,4 +1,4 @@
-/** The body interaction setting ("This body" / "Other bodies") of the tools that can touch other bodies: what the user chose, what the core reports, and when
+/** The body interaction setting ("Leave alone" / "Merge or cut") of the tools that can touch other bodies: what the user chose, what the core reports, and when
  *  the control shows. Pure state, no DOM (interactionchoice.ts draws it). The core decides what each value does (docs/decisions-log.md, 2026-11-10). */
 export type Interact = "this" | "others";
 
@@ -8,10 +8,10 @@ export interface InteractReport {
   options: Interact[];
 }
 
-export const INTERACT_LABELS: Record<Interact, string> = { this: "This body", others: "Other bodies" };
-/** Tools whose form never shows the control although the shared control would otherwise draw (a move never merges, so Move/Rotate/Scale has no "This body / Other bodies" choice). */
-export const NO_INTERACTION_CHOICE: ReadonlySet<string> = new Set(["move_body"]);
-export const INTERACT_TITLE = "Other bodies: also merge into and cut visible bodies the change touches. Hidden and locked bodies are always skipped.";
+/** Every text of the control, in one place so it can be translated. The values this/others are internal (saved settings and the protocol use them). */
+export const INTERACT_HEADING = "Overlapping bodies";
+export const INTERACT_LABELS: Record<Interact, string> = { this: "Leave alone", others: "Merge or cut" };
+export const INTERACT_TITLE = "Merge into or cut the visible, unlocked bodies this result overlaps; hidden and locked bodies are never touched.";
 
 export class InteractionState {
   /** What the user picked, or null while not chosen (the tool's default applies). */

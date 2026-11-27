@@ -113,8 +113,8 @@ export class Viewport {
   /** Last see-through click, so clicking the same spot again picks the next face behind. */
   lastClick = { x: -99, y: -99, n: 0 };
   drag: { sels: Sel[]; normal: THREE.Vector3; point: THREE.Vector3; x: number; y: number; moved: boolean } | null = null;
-  /** Called when the user changes the selection by clicking. */
-  onSelect: (selection: Sel[]) => void = () => {};
+  /** Called when the user changes the selection by clicking. `onItem` is true when a Ctrl+click toggled an item (so an empty result is not a click on empty space). */
+  onSelect: (selection: Sel[], onItem?: boolean) => void = () => {};
   /** A tool card is open: pressing another item then only picks it (the card ignores that), it does not start that item's drag tool. */
   toolOpen: () => boolean = () => false;
   /** The tinted profile regions of kept sketches that a click can pick as if they were faces (they belong to no model). */

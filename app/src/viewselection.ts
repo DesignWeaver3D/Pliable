@@ -165,5 +165,5 @@ export function clickSelect(view: SelectionContext, sel: Sel | null, additive: b
   else if (isSelected(view, sel)) next = view.selected.filter((s) => !(s.kind === sel.kind && s.id === sel.id));
   else next = view.selected.length && canJoinSelection(view.selected[0].kind, sel.kind) ? [...view.selected, sel] : [sel];
   selectItems(view, next);
-  view.onSelect(next);
+  view.onSelect(next, additive && sel !== null);
 }
