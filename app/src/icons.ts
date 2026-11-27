@@ -18,11 +18,11 @@ const BASES: Record<Base, string> = {
 
 /** Marks sit in the lower right quarter (x 12-23, y 12-23) so they stay readable on top of any base. */
 const MARKS: Record<string, string> = {
-  up: '<path d="M18 22v-9M14.5 16.5L18 13l3.5 3.5"/>',
+  up: '<path d="M12 11.5V3M8.5 6.5L12 3l3.5 3.5"/>', // from the middle of the face (the parallelogram's center), straight out
   plus: '<path d="M18 13v9M13.5 17.5h9"/>',
   minus: '<path d="M13.5 17.5h9"/>',
   move: '<path d="M17.5 12.5v10M12.5 17.5h10M15.5 14.5l2-2 2 2M15.5 20.5l2 2 2-2M14.5 15.5l-2 2 2 2M20.5 15.5l2 2-2 2"/>',
-  rotate: '<path d="M13 18a4.8 4.8 0 1 0 2-4"/><path d="M15.7 11.8v3h-3"/>',
+  rotate: '<path d="M17.7 5.8A8 8 0 1 0 20 11.5"/><path d="M17.5 14l2.5-2.5 2.5 2.5"/>', // a circle that passes through the face
   scale: '<path d="M13 22v-6M13 22h6M13 22l9-9M17 13h5v5"/>',
   round: '<path d="M13 22v-4a6 6 0 0 1 6-6h3"/>',
   chamfer: '<path d="M13 22v-5l5-5h4"/>',
@@ -42,6 +42,7 @@ const MARKS: Record<string, string> = {
   cone: '<path d="M13.5 13l4.5 6 4.5-6"/>',
   slot: '<rect x="13" y="15" width="10" height="6" rx="3"/>',
   loft: '<path d="M13 13h9M13 22h9M13 13v9M22 13v9" stroke-dasharray="2 1.4"/>',
+  sweep_s: '<path d="M12 11.5C8 9.5 16 8 12 6.5V2.5M9 5.5l3-3 3 3"/>', // an S-shaped arrow out of the face's center
   sweep: '<path d="M13 22c0-6 4-8 9-8"/><path d="M19.5 11.5L22 14l-2.5 2.5"/>',
   join: '<path d="M13 13h5v9h-5zM18 13h5v9h-5z"/>',
   offset: '<rect x="12.5" y="12.5" width="10" height="10"/><rect x="15" y="15" width="5" height="5"/>',
@@ -100,7 +101,7 @@ export const TOOL_ICONS: Record<string, Spec> = {
   path_array: spec("body", "sweep"),
   revolve_face: spec("face", "rotate"),
   loft_faces: spec("face", "loft"),
-  sweep_face: spec("face", "sweep"),
+  sweep_face: spec("face", "sweep_s"),
   helical_sweep: spec("face", "sweep"),
   body_boolean: spec("none", "boolean"),
   shell: spec("body", "shell"),
