@@ -34,7 +34,7 @@ def _session():
 def test_one_tool_moves_and_rotates():
     tool = get_tool("move_body")
     assert tool.label == "Move/Rotate/Scale"
-    assert [p.name for p in tool.params] == ["dx", "dy", "dz", "rx", "ry", "rz", "sx", "sy", "sz", "su"]
+    assert [p.name for p in tool.params] == ["dx", "dy", "dz", "rx", "ry", "rz", "sx", "sy", "sz", "su", "pivot", "px", "py", "pz"]
     assert not tool.describe()["hidden"]
 
 
@@ -215,3 +215,43 @@ def test_scale_is_unavailable_for_edges():
     plain = tool.execute(topology, Selection(edges=[edge]), {"dy": 1}, preview=False)
     scaled = tool.execute(topology, Selection(edges=[edge]), {"dy": 1, "su": 2, "sx": 3}, preview=False)
     assert volume(scaled.shape) == pytest.approx(volume(plain.shape))  # the factors are ignored
+
+
+# ---- A picked base point is the pivot, and the whole gizmo is centered on it ----
+
+def test_scale_about_a_picked_base_point():
+    s = _session()
+    topology, body, box = _second_body(s)
+    from pliable.ops import solids_of
+
+    c0 = _centre_size(box)[0]
+    pivot = [c0[0] + 30, c0[1] - 10, c0[2] + 5]  # away from the body's center
+    result = get_tool("move_body").execute(topology, Selection(bodies=[body]), {"su": 2, "pivot": 1, "px": pivot[0], "py": pivot[1], "pz": pivot[2]}, preview=False)
+    c1, size = _centre_size(solids_of(result.shape)[1])
+    assert size == pytest.approx([20, 40, 60], abs=1e-6)
+    assert c1 == pytest.approx([pivot[k] + 2 * (c0[k] - pivot[k]) for k in range(3)], abs=1e-6)  # the body's center moves away from the pivot by the factor
+    centred = get_tool("move_body").execute(topology, Selection(bodies=[body]), {"su": 2}, preview=False)
+    assert _centre_size(solids_of(centred.shape)[1])[0] == pytest.approx(c0, abs=1e-6)  # no base point: about the body's own center
+
+
+def test_turn_about_a_picked_base_point():
+    s = _session()
+    topology, body, box = _second_body(s)
+    from pliable.ops import solids_of
+
+    c0 = _centre_size(box)[0]
+    pivot = [c0[0] + 20, c0[1], c0[2]]
+    result = get_tool("move_body").execute(topology, Selection(bodies=[body]), {"rz": 90, "pivot": 1, "px": pivot[0], "py": pivot[1], "pz": pivot[2]}, preview=False)
+    c1, _ = _centre_size(solids_of(result.shape)[1])
+    assert c1 == pytest.approx([pivot[0], c0[1] - 20, c0[2]], abs=1e-6)  # (-20, 0) from the pivot turned 90 degrees about Z is (0, -20)
+
+
+def test_the_gizmo_is_centered_on_the_picked_base_point_and_moves_with_the_body():
+    s = _session()
+    body = s.document.current.bodies.bodies[1].id
+    params = {"pivot": 1, "px": 7, "py": 8, "pz": 9, "dx": 4}
+    handles = {h["param"]: h for h in s.handle({"type": "tool_handles", "tool": "move_body", "selection": {"bodies": [body]}, "params": params})["handles"]}
+    here = [11, 8, 9]  # the base point moved by the move
+    assert handles["dx"]["anchor"] == pytest.approx(here)  # the arrows start at the center of the gizmo
+    assert handles["rz"]["ring"][:3] == pytest.approx(here)
+    assert handles["sx"]["radial"][:3] == pytest.approx(here) and handles["su"]["radial"][:3] == pytest.approx(here)

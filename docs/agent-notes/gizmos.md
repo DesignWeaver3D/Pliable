@@ -25,3 +25,21 @@
 
 ## Resume
 Nothing open. Possible follow-ups: owner answers to the questions in the report; arrows vs arcs overlap check on very small bodies.
+
+## Owner feedback round (2026-11-27)
+
+### Non-uniform scale: cause and approach
+- Cause: a body that was moved or turned is placed by a location (Move/Rotate keeps geometry and sets a location). The general transform of the kernel returns an invalid shape for a located shape (all faces and about half the edges failed the validity check on the demo bracket). Plain boxes, cylinders, holes and fillets worked only while unplaced.
+- Fix: copy the shape with its geometry (location baked in) before the general transform (`_scale_axes`), then keep the existing validity check and its message. Scale body shares it.
+- What the reference program does (read, not copied): its scale feature also copies the shape first (a comment there says the copy removes a "non-orthogonal transform" error), applies the general transform with a copy, and on failure only logs a warning and returns an empty result. It does no extra tolerance or fix-up pass and does not convert to splines first itself (the kernel's general transform does that to curved faces). Our approach is the same first step plus a real validity check and a clear message. Shapes: all classes tested (box, cylinder, hole, fillets, bracket, moved body, STEP import) pass; curved faces become splines, so volumes agree to about 2 percent.
+
+### Two-axis grip, Escape, base point, arrow distance
+- Two picked cubes: one neutral grip at their midpoint (view-made handle with `together`); dragging it scales both by the same ratio and the cubes move with it; a picked cube dragged alone is single-axis. Escape (capture phase, before the form) clears the picks and the grip.
+- Pick base point: new tool params `pivot, px, py, pz` (hidden, filled by Pick base point). The whole gizmo is centered on the base point (plus the move) and scale and turn are about it; without a base point the pivot is each body's center. The kept-sketch move shares the params.
+- Sketch toolbar after Apply: reproduced on this branch when Apply is clicked while the destination pick that follows Pick base point is still armed. That code path (reference.ts PointPicker, toolformplace.ts) is older than this branch and unchanged by it, so it is not a regression of this work; read, not run on main. Fix: the pick is cancelled whenever the tool form closes. After the fix, Apply in that state commits and stays in the normal mode (checked in the app). I could not identify which step enters the sketch toolbar; it no longer happens.
+- Arrows: they started at the bounding box face plus a margin (far from the center for large bodies) and ran 80 px beyond. They now start at the gizmo center and keep the 80 px length (the edge form and the pins share that constant), slightly longer than the cubes (70 px) and shorter than the arcs (110 px).
+
+### Proposed behavior.md changes
+- Replace the Move/Rotate/Scale pivot line: when a base point is picked, the whole gizmo (arrows, arcs, cubes) sits on it and the scale and the turn are about it; without one they are about each body's own center.
+- When two scale cubes are picked, a neutral grip appears at the midpoint between them and scales both axes together (the two cubes move with it); Escape lets go of the picked cubes.
+- When Apply is pressed while Pick destination point is waiting, the tool is applied and the pick ends; no other mode starts.

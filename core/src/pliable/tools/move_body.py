@@ -51,16 +51,22 @@ def scale_factors(values) -> tuple[float, float, float]:
     return factors
 
 
+def pivot_of(lo, hi, values) -> list:
+    """The point the gizmo is centered on and the scale and turn are about: the picked base point (pivot 1, at px, py, pz), else the middle of the box `lo`..`hi`."""
+    if values.get("pivot", 0.0) >= 0.5:
+        return [values["px"], values["py"], values["pz"]]
+    return [(a + b) / 2 for a, b in zip(lo, hi)]
+
+
 def move_handles(lo, hi, values, scale=True) -> list:
     """The move arrows, turn arcs and scale cubes for something whose box is `lo`..`hi`, at its current move, turn and scale."""
-    centre = [(a + b) / 2 for a, b in zip(lo, hi)]
+    centre = pivot_of(lo, hi, values)
     size = max(b - a for a, b in zip(lo, hi))
-    margin = max(size * 0.1, 3.0)
     now = (values["dx"], values["dy"], values["dz"])
     axes = ((1, 0, 0), (0, 1, 0), (0, 0, 1))
-    reach = [(hi[k] - lo[k]) / 2 + margin for k in range(3)]  # each arrow sticks out past its face of the body
+    # Every part of the gizmo (arrows, arcs and cubes) is centered on the pivot, where it now is; the view gives each its own fixed screen distance from there.
     out = [
-        Handle(name, f"Move along {label}", tuple(centre[k] + now[k] + axes[i][k] * reach[i] for k in range(3)), axes[i], kind="move")
+        Handle(name, f"Move along {label}", tuple(centre[k] + now[k] for k in range(3)), axes[i], kind="move")
         for i, (name, label) in enumerate((("dx", "X"), ("dy", "Y"), ("dz", "Z")))
     ]
     # One arc per axis about the body's (moved) center, in the plane square to the axis, on the side opposite the move arrows (the negative quadrant):
@@ -99,11 +105,11 @@ class MoveBody(Tool):
     label = "Move/Rotate/Scale"
     description = (
         "Moves, turns and scales a whole solid in one step. Drag the arrows (or type distances) to move along X, Y and Z, drag the arcs (or type degrees) "
-        "to turn about X, Y and Z through the body's center, and drag the cubes (or type factors) to scale along X, Y and Z or, with the center cube, in every direction (Shift or Ctrl+click adds cubes to scale several axes together); the scale is applied first, then the turn, then the move. Select bodies from the list, any face of the solid, or nothing to move the whole model. "
+        "to turn about X, Y and Z through the body's center, and drag the cubes (or type factors) to scale along X, Y and Z or, with the center cube, in every direction (Shift or Ctrl+click adds cubes to scale several axes together); the scale is applied first, then the turn, then the move. A picked base point (Pick base point) becomes the center of the gizmo and the point the scale and the turn are about; without one it is each body's own center. Select bodies from the list, any face of the solid, or nothing to move the whole model. "
         "With edges selected it moves only the edges (the faces beside them follow): the gizmo sits at the edge middle with two arrows square to the edge and one arc between them that turns the arrows about the edge (Rotate X, which never moves the edge), snapping square to the faces beside the edge. Move X, Y and Z are the edge's world move; Rotate Y and Z and the scale factors are not used."
     )
     accepts = Accepts(faces=(0, None), edges=(0, None), bodies=(0, None))
-    params = [Param("dx", "length"), Param("dy", "length"), Param("dz", "length"), Param("rx", "angle"), Param("ry", "angle"), Param("rz", "angle"), Param("sx", "number", 1), Param("sy", "number", 1), Param("sz", "number", 1), Param("su", "number", 1)]
+    params = [Param("dx", "length"), Param("dy", "length"), Param("dz", "length"), Param("rx", "angle"), Param("ry", "angle"), Param("rz", "angle"), Param("sx", "number", 1), Param("sy", "number", 1), Param("sz", "number", 1), Param("su", "number", 1), Param("pivot", "number", 0), Param("px", "length"), Param("py", "length"), Param("pz", "length")]
     move_vector = ("dx", "dy", "dz")
 
     starts_from = "selection"
@@ -126,7 +132,11 @@ class MoveBody(Tool):
         uneven = not (factors[0] == factors[1] == factors[2])
         whole = []  # the middle of the bodies that move, not the locked ones; measured only when a move has no body center of its own
 
+        pivot = gp_Pnt(values["px"], values["py"], values["pz"]) if values.get("pivot", 0.0) >= 0.5 else None  # a picked base point: every body scales and turns about it
+
         def middle(centre):
+            if pivot is not None:
+                return pivot
             if centre is None and not whole:
                 whole.append(_body_centre(_unlocked_shape(topology)))
             return centre or whole[0]

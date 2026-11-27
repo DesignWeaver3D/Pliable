@@ -256,6 +256,11 @@ export class PointPicker {
     return this.done !== null;
   }
 
+  /** Abandon a pick in progress (the tool form that asked for it closed). */
+  cancel() {
+    this.finish(null);
+  }
+
   /** Keep a marker at a chosen base point (null removes it). */
   showBase(point: number[] | null) {
     this.baseMarker.visible = !!point;

@@ -1858,7 +1858,7 @@
  {
   "id": "move_body",
   "label": "Move/Rotate/Scale",
-  "description": "Moves, turns and scales a whole solid in one step. Drag the arrows (or type distances) to move along X, Y and Z, drag the arcs (or type degrees) to turn about X, Y and Z through the body's center, and drag the cubes (or type factors) to scale along X, Y and Z or, with the center cube, in every direction (Shift or Ctrl+click adds cubes to scale several axes together); the scale is applied first, then the turn, then the move. Select bodies from the list, any face of the solid, or nothing to move the whole model. With edges selected it moves only the edges (the faces beside them follow): the gizmo sits at the edge middle with two arrows square to the edge and one arc between them that turns the arrows about the edge (Rotate X, which never moves the edge), snapping square to the faces beside the edge. Move X, Y and Z are the edge's world move; Rotate Y and Z and the scale factors are not used.",
+  "description": "Moves, turns and scales a whole solid in one step. Drag the arrows (or type distances) to move along X, Y and Z, drag the arcs (or type degrees) to turn about X, Y and Z through the body's center, and drag the cubes (or type factors) to scale along X, Y and Z or, with the center cube, in every direction (Shift or Ctrl+click adds cubes to scale several axes together); the scale is applied first, then the turn, then the move. A picked base point (Pick base point) becomes the center of the gizmo and the point the scale and the turn are about; without one it is each body's own center. Select bodies from the list, any face of the solid, or nothing to move the whole model. With edges selected it moves only the edges (the faces beside them follow): the gizmo sits at the edge middle with two arrows square to the edge and one arc between them that turns the arrows about the edge (Rotate X, which never moves the edge), snapping square to the faces beside the edge. Move X, Y and Z are the edge's world move; Rotate Y and Z and the scale factors are not used.",
   "accepts": {
    "faces": [
     0,
@@ -1950,6 +1950,34 @@
     "name": "su",
     "kind": "number",
     "default": 1,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "pivot",
+    "kind": "number",
+    "default": 0,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "px",
+    "kind": "length",
+    "default": 0.0,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "py",
+    "kind": "length",
+    "default": 0.0,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "pz",
+    "kind": "length",
+    "default": 0.0,
     "drag": false,
     "options": []
    }

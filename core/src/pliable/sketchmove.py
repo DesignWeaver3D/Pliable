@@ -3,9 +3,9 @@
 from OCP.gp import gp_Dir, gp_Pnt, gp_Vec
 
 from .sketch import frame
-from .tools.move_body import move_handles, turn_and_shift
+from .tools.move_body import move_handles, pivot_of, turn_and_shift
 
-NAMES = ("dx", "dy", "dz", "rx", "ry", "rz")
+NAMES = ("dx", "dy", "dz", "rx", "ry", "rz", "pivot", "px", "py", "pz")
 
 
 def move_values(raw: dict) -> dict[str, float]:
@@ -22,7 +22,7 @@ def world_box(content: dict) -> tuple[list[float], list[float]]:
 def moved_plane(content: dict, values: dict[str, float]) -> dict:
     """The sketch's plane turned about the middle of the sketch by rx, ry, rz (X, then Y, then Z), then shifted by dx, dy, dz."""
     lo, hi = world_box(content)
-    trsf = turn_and_shift(gp_Pnt(*((a + b) / 2 for a, b in zip(lo, hi))), gp_Vec(values["dx"], values["dy"], values["dz"]), [values[n] for n in ("rx", "ry", "rz")])
+    trsf = turn_and_shift(gp_Pnt(*pivot_of(lo, hi, values)), gp_Vec(values["dx"], values["dy"], values["dz"]), [values[n] for n in ("rx", "ry", "rz")])
     plane = content["plane"]
     origin = gp_Pnt(*plane["origin"]).Transformed(trsf)
     return {

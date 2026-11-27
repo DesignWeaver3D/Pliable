@@ -105,6 +105,11 @@ export function moveVectorPicks(f: FormParts) {
       if (!point || !f.isOpen()) return;
       base = [point[0], point[1], point[2]];
       picked = true;
+      if (inputs.pivot) {
+        // A tool with a pivot (Move/Rotate/Scale): the picked base point is where the gizmo sits and what the scale and the turn are about.
+        inputs.pivot.value = "1";
+        ["px", "py", "pz"].forEach((name, i) => (inputs[name].value = fieldText(showNumber(base[i], 4))));
+      }
       f.host.showBase?.(point);
       show();
       apply();

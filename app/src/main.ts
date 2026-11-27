@@ -1452,6 +1452,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   changed: () => {
     if (toolPanel.isOpen) pushPullCard.close(); // another tool's form takes the card's place
     if (!toolPanel.isOpen) {
+      pointPicker.cancel(); // a point pick the closed form was waiting for (Apply during Pick destination point) must not stay armed
       viewport.manipulator.clear();
       void refreshSelectionHandles(); // back to the selection's own handles
     }

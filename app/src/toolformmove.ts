@@ -4,9 +4,12 @@ import { settings, updateSettings } from "./settings.ts";
 import type { FormParts } from "./toolformparts.ts";
 
 export const SCALE_FIELDS = ["sx", "sy", "sz", "su"];
+/** The pivot fields are filled by Pick base point, never typed. */
+export const PIVOT_FIELDS = ["pivot", "px", "py", "pz"];
 
 export function scaleCubes(f: FormParts) {
   if (f.tool.id !== "move_body") return;
+  for (const name of PIVOT_FIELDS) f.rowOf[name]?.style.setProperty("display", "none");
   if (f.host.scaleAvailable && !f.host.scaleAvailable()) {
     for (const name of SCALE_FIELDS) f.rowOf[name]?.style.setProperty("display", "none");
     return;
