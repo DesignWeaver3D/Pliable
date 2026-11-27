@@ -120,6 +120,7 @@ const TOOL_WORDS: [RegExp, string[]][] = [
   [/cut_plane/, ["cut", "split", "slice", "section"]],
   [/draft/, ["draft", "taper", "angle", "mold"]],
   [/revolve|sweep|loft/, ["revolve", "sweep", "loft", "lathe", "spin"]],
+  [/^add_modes$/, ["add", "box", "cube", "cylinder", "sphere", "ball", "cone", "torus", "donut", "prism", "hexagon", "polygon", "primitive", "block"]],
   [/add_prism/, ["prism", "hexagon", "polygon", "hex", "pentagon", "octagon", "extruded polygon"]],
   [/add_/, ["add", "create", "new", "primitive", "make"]],
   [/delete_face|unify|fill_hole|remove_feature|patch/, ["delete", "remove", "defeature", "heal", "repair"]],

@@ -62,6 +62,7 @@ const spec = (base: Base, mark?: keyof typeof MARKS): Spec => ({ base, mark });
 
 const SOLIDS = {
   add_box: '<path d="M11 3l8 4v10l-8 4-8-4V7z" fill="currentColor" fill-opacity=".16"/><path d="M11 11l8-4M11 11L3 7M11 11v10"/>',
+  add_modes: '<path d="M12 3L3.5 17 12 21l8.5-4z" fill="currentColor" fill-opacity=".16"/><path d="M12 3v18"/>',
   add_cylinder: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6" fill="currentColor" fill-opacity=".16"/>',
   add_sphere: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".16"/><ellipse cx="12" cy="12" rx="8.5" ry="3"/>',
   add_cone: '<path d="M12 3l7.5 15a7.5 3 0 0 1-15 0z" fill="currentColor" fill-opacity=".16"/>',

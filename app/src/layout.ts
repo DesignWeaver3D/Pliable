@@ -7,7 +7,7 @@ export const TOOL_GROUPS: { title: string; tools: string[] }[] = [
   { title: "Edit faces", tools: ["push_pull", "delete_face", "align_face", "draft"] },
   { title: "Edges", tools: ["fillet_modes", "resize_fillet", "resize_chamfer", "extrude_edge"] },
   { title: "Holes", tools: ["hole_editor", "boss_editor", "add_slot", "add_boss", "edit_void", "center_between"] },
-  { title: "Solids", tools: ["add_box", "add_cylinder", "add_sphere", "add_cone", "add_torus", "add_prism", "array_modes", "revolve_face", "loft_faces", "sweep_face", "helical_sweep", "body_boolean", "shell", "mirror", "unify", "patch_fill", "bridge", "offset_body", "cut_plane"] },
+  { title: "Solids", tools: ["add_modes", "array_modes", "revolve_face", "loft_faces", "sweep_face", "helical_sweep", "body_boolean", "shell", "mirror", "unify", "patch_fill", "bridge", "offset_body", "cut_plane"] },
   { title: "Move, rotate, scale", tools: ["move_body"] },
 ];
 

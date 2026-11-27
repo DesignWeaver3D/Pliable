@@ -30,3 +30,9 @@ test("the four arrays are one drawer entry that accepts nothing selected", () =>
   assert.equal(entries[0].accepts.anyOf, undefined);
   assert.equal(modeGroupOf("path_array").id, "array_modes");
 });
+
+test("the six primitives are one Add entry", () => {
+  const entries = modeGroupTools([info("add_box"), info("add_cone")]);
+  for (const id of ["add_box", "add_cylinder", "add_sphere", "add_cone", "add_torus", "add_prism"]) assert.ok(MODE_MEMBERS.has(id));
+  assert.ok(entries.some((e) => e.id === "add_modes"));
+});

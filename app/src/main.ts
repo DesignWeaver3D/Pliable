@@ -389,12 +389,16 @@ const { renderToolbar } = createToolStrip({
   drawerHidden: () => !!drawer.hidden,
   toggleDrawer: (open, usableOnly) => toggleDrawer(open, usableOnly),
   selection: () => app.currentSels,
+  allTools: () => listedTools(),
   usableTools: () => usableTools(),
+  startTool: (tool) => {
+    if (fitsSelection(tool)) return armTool(tool, "strip");
+    void settleOpenArray().then(() => { if (waitForSelection(tool)) toolPanel.close(); }); // dimmed: waits for its selection, as in the drawer
+  },
   dragToolFor: (sels) => dragToolFor(sels),
   helperSignature: () => helperSignature(),
   selectionHelpers: () => selectionHelpers(),
   renderChips: () => renderChips(),
-  armTool: (tool) => armTool(tool, "strip"),
 });
 
 // The docked parameters panel on the right (see sidepanel.ts); the strip's room depends on it like on the drawer.
@@ -434,10 +438,13 @@ async function editPrimitive(id: number) {
   status.textContent = `Editing ${body.name}: change the values or drag its handles, then Apply (Esc cancels)`;
 }
 
+/** Combined tools whose modes all take the same selection (the edge handling of Fillet/Chamfer does not apply). */
+const ARRAY_LIKE: ReadonlySet<string> = new Set(["array_modes", "add_modes"]);
+
 /** A mode button of a combined tool was pressed: open that mode's tool on the edges. The chamfers measured on a face reopen on the face beside the first edge (twodistances.ts). */
 function chooseMode(member: ToolInfo) {
-  if (modeGroupOf(member.id)?.id === "array_modes") { // the arrays: the same selection, another mode's form (the preview of the old mode is dropped)
-    lastMode.set("array_modes", member.id);
+  if (ARRAY_LIKE.has(modeGroupOf(member.id)?.id ?? "")) { // the arrays and primitives: the same selection, another mode's form (the preview of the old mode is dropped)
+    lastMode.set(modeGroupOf(member.id)!.id, member.id);
     toolPanel.close();
     armedTool = null;
     if (!waitForSelection(member)) toolPanel.openForm(member, {}, "drawer");
@@ -497,7 +504,7 @@ function armTool(tool: ToolInfo, surface: Surface) {
   if (group?.id === tool.id) { // a combined tool opens the mode used last (the first at first)
     const facesOnly = group.id === "fillet_modes" && app.currentSels.length > 0 && app.currentSels.every((s) => s.kind === "face"); // faces alone round their edges
     const member = tools.find((t) => t.id === (facesOnly ? "round_face" : (lastMode.get(group.id) ?? group.modes[0].tool)));
-    if (member && group.id === "array_modes" && waitForSelection(member)) return; // Path waits for its edge
+    if (member && ARRAY_LIKE.has(group.id) && waitForSelection(member)) return; // Path waits for its edge
     if (member) toolPanel.openForm(member, {}, surface);
     return;
   }

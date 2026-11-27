@@ -37,6 +37,20 @@ export const MODE_GROUPS: ModeGroup[] = [
       { tool: "path_array", label: "Path" },
     ],
   },
+  {
+    id: "add_modes",
+    label: "Primitives",
+    description: "Adds a new primitive body: Box, Cylinder, Sphere, Cone, Torus or Prism. Choose the mode, then set its size and position in the panel (or drag its handles). Needs no selection.",
+    accepts: { faces: [0, null], edges: [0, null], bodies: [0, null] }, // whatever is selected, the new body is separate
+    modes: [
+      { tool: "add_box", label: "Box" },
+      { tool: "add_cylinder", label: "Cylinder" },
+      { tool: "add_sphere", label: "Sphere" },
+      { tool: "add_cone", label: "Cone" },
+      { tool: "add_torus", label: "Torus" },
+      { tool: "add_prism", label: "Prism" },
+    ],
+  },
 ];
 
 /** The member tools: they stay registered in the core but have no button of their own. */
