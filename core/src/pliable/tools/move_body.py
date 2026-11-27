@@ -7,11 +7,11 @@ from OCP.gp import gp_Ax1, gp_Dir, gp_Trsf, gp_Vec
 
 from ..mergememo import merge_remembering
 from ..mergescope import changed_solids, merge_settled
-from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Copy, BRepBuilderAPI_Transform
 from OCP.gp import gp_Pnt
 
-from ..ops import MIN_DISTANCE, OperationError, OpResult
-from ..shared.bodies import _body_bounds, _body_centre, _on_bodies, _unlocked_shape
+from ..ops import MIN_DISTANCE, OperationError, OpResult, solids_of
+from ..shared.bodies import _body_bounds, _body_centre, _compound_of, _on_bodies, _unlocked_shape
 from ..shared.solids import finish
 from ..tools import Accepts, Handle, Param, register, Tool
 from .move_edge import edge_handles, edge_run
@@ -94,6 +94,16 @@ def move_handles(lo, hi, values, scale=True) -> list:
     return out
 
 
+def _as_copies(topology, placed) -> OpResult:
+    """Apply to "Copy": every body the change reached stays as it was and a new, separate body with the change is added after the others (not merged with what it overlaps)."""
+    original, changed = solids_of(topology.shape), solids_of(placed)
+    copies = [(BRepBuilderAPI_Copy(new, True).Shape(), index) for index, (old, new) in enumerate(zip(original, changed)) if len(original) == len(changed) and not new.IsSame(old)]
+    result = OpResult(_compound_of(original + [solid for solid, _ in copies]), [])
+    result.unified = True  # the originals are not touched, and the copies must not merge with them
+    result.copies = copies
+    return result
+
+
 @register
 class MoveBody(Tool):
     """Move, rotate and scale the selected solids (the whole model when nothing is selected): each is first scaled about its own center
@@ -109,10 +119,16 @@ class MoveBody(Tool):
         "With edges selected it moves only the edges (the faces beside them follow): the gizmo sits at the edge middle with two arrows square to the edge and one arc between them that turns the arrows about the edge (Rotate X, which never moves the edge), snapping square to the faces beside the edge. Move X, Y and Z are the edge's world move; Rotate Y and Z and the scale factors are not used."
     )
     accepts = Accepts(faces=(0, None), edges=(0, None), bodies=(0, None))
-    params = [Param("dx", "length"), Param("dy", "length"), Param("dz", "length"), Param("rx", "angle"), Param("ry", "angle"), Param("rz", "angle"), Param("sx", "number", 1), Param("sy", "number", 1), Param("sz", "number", 1), Param("su", "number", 1), Param("pivot", "number", 0), Param("px", "length"), Param("py", "length"), Param("pz", "length")]
+    params = [Param("dx", "length"), Param("dy", "length"), Param("dz", "length"), Param("rx", "angle"), Param("ry", "angle"), Param("rz", "angle"), Param("sx", "number", 1), Param("sy", "number", 1), Param("sz", "number", 1), Param("su", "number", 1), Param("pivot", "number", 0), Param("px", "length"), Param("py", "length"), Param("pz", "length"), Param("copy", "number", 0)]
     move_vector = ("dx", "dy", "dz")
 
     starts_from = "selection"
+
+    def exempt_owners(self, topology, selection, values):
+        # A copy leaves every body as it is, so a locked body may be named (duplicating one is allowed); the original stays locked and unchanged.
+        if values.get("copy", 0.0) >= 0.5 and not selection.edges:
+            return {i for i, body in enumerate(topology.bodies.bodies) if body.locked}
+        return set()
 
     def handles(self, topology, selection, values):
         if selection.edges:
@@ -158,6 +174,8 @@ class MoveBody(Tool):
 
         record: dict = {}
         placed = _on_bodies(topology, selection, change, pivot=True, trsf=None if uneven else move_trsf, record=record, centre_always=True)
+        if values.get("copy", 0.0) >= 0.5:
+            return _as_copies(topology, placed)
         if scaled:
             result = finish(placed)
             result.moved = record

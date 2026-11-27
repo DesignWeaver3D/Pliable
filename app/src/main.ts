@@ -3,6 +3,7 @@ import { installTimingLog } from "./devtimingpage.ts";
 import { leavePromptDisabled } from "./leaveprompt.ts";
 import * as THREE from "three";
 import { moveHandlesAt } from "./placepick.ts";
+import { applyToVisible } from "./applyto.ts";
 import { bodyCentres, movedBodies } from "./slide.ts";
 import { PointPicker, ReferenceView } from "./reference.ts";
 import { installAlphaUi, showDiagnostics, showLaunchNotice, showMessage } from "./alpha.ts";
@@ -1289,6 +1290,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   },
   tools: () => listedTools(),
   gizmoCenter: () => viewport.manipulator.items.find((i) => i.info.param === "dx")?.info.anchor ?? null,
+  applyToAvailable: () => applyToVisible(app.currentSels, movableSketch() !== null),
   scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),

@@ -34,7 +34,7 @@ def _session():
 def test_one_tool_moves_and_rotates():
     tool = get_tool("move_body")
     assert tool.label == "Move/Rotate/Scale"
-    assert [p.name for p in tool.params] == ["dx", "dy", "dz", "rx", "ry", "rz", "sx", "sy", "sz", "su", "pivot", "px", "py", "pz"]
+    assert [p.name for p in tool.params] == ["dx", "dy", "dz", "rx", "ry", "rz", "sx", "sy", "sz", "su", "pivot", "px", "py", "pz", "copy"]
     assert not tool.describe()["hidden"]
 
 
@@ -255,3 +255,82 @@ def test_the_gizmo_is_centered_on_the_picked_base_point_and_moves_with_the_body(
     assert handles["dx"]["anchor"] == pytest.approx(here)  # the arrows start at the center of the gizmo
     assert handles["rz"]["ring"][:3] == pytest.approx(here)
     assert handles["sx"]["radial"][:3] == pytest.approx(here) and handles["su"]["radial"][:3] == pytest.approx(here)
+
+
+# ---- Apply to Copy: the original stays and a new body carries the change ----
+
+def _commit_copy(s, body, **params):
+    reply = s.handle({"type": "tool_commit", "tool": "move_body", "selection": {"bodies": [body]}, "params": {"copy": 1, **params}})
+    return decode_binary(reply)[0]
+
+
+def test_copy_leaves_the_original_and_adds_one_body_with_the_change():
+    from pliable.ops import solids_of
+
+    s = _session()
+    topology = s.document.current
+    body = topology.bodies.bodies[1].id
+    before = solids_of(topology.shape)
+    header = _commit_copy(s, body, dx=50, rz=90, su=2)
+    now = s.document.current
+    solids = solids_of(now.shape)
+    assert len(now.bodies.bodies) == len(topology.bodies.bodies) + 1 and len(solids) == len(before) + 1
+    assert all(a.IsSame(b) for a, b in zip(before, solids))  # every original solid is the very same shape
+    box = _centre_size(before[1])
+    centre, size = _centre_size(solids[-1])
+    assert size == pytest.approx([40, 20, 60], abs=1e-6)  # scaled first (20, 40, 60), then 90 degrees about Z swaps X and Y
+    assert centre == pytest.approx([box[0][0] + 50, box[0][1], box[0][2]], abs=1e-6)
+    assert now.bodies.bodies[-1].name == f"{topology.bodies.bodies[1].name} copy"  # named as Duplicate names it
+    assert header["selection"]["bodies"] == [now.bodies.bodies[-1].id]  # the copy is selected afterwards
+
+
+def test_copy_does_not_merge_with_a_body_it_overlaps_and_undo_removes_it_in_one_step():
+    from pliable.ops import solids_of
+
+    s = _session()
+    body = s.document.current.bodies.bodies[1].id
+    count = len(s.document.current.bodies.bodies)
+    _commit_copy(s, body, dx=2)  # lies mostly on its original
+    assert len(solids_of(s.document.current.shape)) == count + 1
+    s.handle({"type": "undo"})
+    assert len(s.document.current.bodies.bodies) == count and len(solids_of(s.document.current.shape)) == count
+
+
+def test_copy_of_a_locked_body_is_allowed_and_the_original_stays_locked_and_in_place():
+    from pliable.ops import solids_of
+
+    s = _session()
+    body = s.document.current.bodies.bodies[1].id
+    s.handle({"type": "set_body_locked", "body": body, "locked": True})
+    before = solids_of(s.document.current.shape)
+    _commit_copy(s, body, dy=30)
+    now = s.document.current
+    assert now.bodies.bodies[1].locked and not now.bodies.bodies[-1].locked
+    assert before[1].IsSame(solids_of(now.shape)[1])
+    # without Copy the same move is refused
+    with pytest.raises(Exception):
+        s.handle({"type": "tool_commit", "tool": "move_body", "selection": {"bodies": [body]}, "params": {"dy": 30}})
+
+
+def test_copy_of_a_hidden_body_is_made_like_any_other():
+    from pliable.ops import solids_of
+
+    s = _session()
+    body = s.document.current.bodies.bodies[1].id
+    count = len(s.document.current.bodies.bodies)
+    s.handle({"type": "tool_commit", "tool": "move_body", "hidden": [body], "selection": {"bodies": [body]}, "params": {"copy": 1, "dx": 40}})
+    assert len(solids_of(s.document.current.shape)) == count + 1
+
+
+def test_the_default_is_still_the_original_and_edges_ignore_copy():
+    from test_move_edge import _chamfer_top_edge, _chamfered_box
+
+    s = _session()
+    body = s.document.current.bodies.bodies[1].id
+    count = len(s.document.current.bodies.bodies)
+    s.handle({"type": "tool_commit", "tool": "move_body", "selection": {"bodies": [body]}, "params": {"dx": 40}})
+    assert len(s.document.current.bodies.bodies) == count
+    topology = _chamfered_box()
+    edge = _chamfer_top_edge(topology)
+    result = get_tool("move_body").execute(topology, Selection(edges=[edge]), {"dy": 1, "copy": 1}, preview=False)
+    assert not result.copies

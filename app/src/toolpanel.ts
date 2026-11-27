@@ -65,6 +65,8 @@ export interface ToolPanelHost {
   gizmoCenter?(): number[] | null;
   /** Whether the open tool's selection can be scaled (not edges, not a sketch): Move/Rotate/Scale hides its scale fields and button when it cannot. */
   scaleAvailable?(): boolean;
+  /** Whether the open tool's selection is whole bodies, so its Original or Copy choice shows (see applyto.ts). */
+  applyToAvailable?(): boolean;
   /** The open form changed (opened or closed). */
   changed?(): void;
   /** For a form opened as a card (openForm's `card`): the header drawn in place of the plain title, or null for none. */

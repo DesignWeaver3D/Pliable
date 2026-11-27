@@ -1980,6 +1980,13 @@
     "default": 0.0,
     "drag": false,
     "options": []
+   },
+   {
+    "name": "copy",
+    "kind": "number",
+    "default": 0,
+    "drag": false,
+    "options": []
    }
   ],
   "related": [],
