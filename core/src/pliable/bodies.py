@@ -197,6 +197,9 @@ def carry(prev: BodyState, old_shape: TopoDS_Shape, new_shape: TopoDS_Shape, kin
             state = BodyState(state.bodies + (prev.bodies[match[j]],), state.next_id, state.counts)
         else:
             state = _add(state, names(news[j]) if names else None, SURFACE_KIND if is_surface(news[j]) else kind)
+            material = getattr(names, "material", None)(news[j]) if names is not None and getattr(names, "material", None) else None  # a copy keeps its original's material, as Duplicate does
+            if material:
+                state = BodyState(state.bodies[:-1] + (replace(state.bodies[-1], material=material),), state.next_id, state.counts)
     return state
 
 
