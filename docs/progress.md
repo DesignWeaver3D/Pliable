@@ -54,3 +54,12 @@ Tool group CORE:
   - [ ] Dragging was already solved in steps; the step cap is now 40 instead of 12. Not reproduced; waiting on the owner's sketch (author-guidance), then keep the solution nearest the previous one (limit the step or retry from the last good state) and add the case to the no-flip scenario set.
 - **Equal on arcs and circles (bug).** Owner: "Equal constraint didn't work on arcs or circles but definitely should."
   - [ ] Not reproduced: the button's selection check and the core solver both accept two circles, two arcs, and an arc with a circle, and a core test covers them. Waiting on the owner's failing selection (author-guidance).
+
+Tool group UI:
+
+- **Tool icons as editable SVG files.** Owner (2026-11-27): "icons in general are not that great." then "Go with route 1. Create SVG files for every button that has an icon so they can be opened and edited by human but match what we have now. Add this plan to progress.md for now". Related: the Push/Pull, Sweep and Revolve icons were just redrawn in `icons.ts`; no related rows in `future-goals.md`. Route 1 = each tool gets its own complete drawing instead of a base shape plus a corner mark.
+  - [ ] One `.svg` file per button that has an icon (strip, drawer, sketch tools, constraints, UI buttons), 24 px grid, `currentColor`, human-readable and commented, named by tool id, in one folder (for example `app/src/icons/`).
+  - [ ] The first set matches what `icons.ts` draws now (render each file next to the current icon on `icons.html` at 16 and 24 px and compare); redrawing for quality comes after, tool by tool, starting with the main strip tools.
+  - [ ] Load them inlined with Vite's `?raw` import so `currentColor` keeps following hover, lit and dimmed states; no `<img>` or CSS mask.
+  - [ ] `icons.ts` keeps the fallback (rounded square with initials) for a tool with no file; the contact sheet reads the same files.
+  - [ ] A test checks that every tool id with an icon has a file and that each file is valid SVG using `currentColor`.
