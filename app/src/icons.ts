@@ -5,13 +5,14 @@
  * `icons.html` (dev server) is the contact sheet for reviewing all of them at 16 and 24 px.
  */
 
-type Base = "face" | "edge" | "hole" | "body" | "none";
+type Base = "face" | "edge" | "hole" | "body" | "quad" | "none";
 
 const BASES: Record<Base, string> = {
   face: '<path d="M3 15l5-7h13l-5 7z" fill="currentColor" fill-opacity=".22"/>',
   edge: '<path d="M4 17L18 6"/><circle cx="4" cy="17" r="1.7" fill="currentColor"/><circle cx="18" cy="6" r="1.7" fill="currentColor"/>',
   hole: '<path d="M3 15l5-7h13l-5 7z" fill="currentColor" fill-opacity=".22"/><ellipse cx="12" cy="11.5" rx="3.3" ry="1.7" fill="currentColor" fill-opacity=".6"/>',
   body: '<path d="M10 3l7 3.5v8.5l-7 3.5-7-3.5V6.5z"/><path d="M10 10l7-3.5M10 10L3 6.5M10 10v8.5"/>',
+  quad: '<path d="M11.5 3v17M3 11.5h17"/><path d="M8.5 6l3-3 3 3M8.5 17l3 3 3-3M5.5 8.5l-3 3 3 3M17.5 8.5l3 3-3 3"/>',
   none: "",
 };
 
@@ -108,7 +109,7 @@ export const TOOL_ICONS: Record<string, Spec> = {
   extrude_edge: spec("edge", "extrude_edge"),
   offset_body: spec("body", "offset"),
   cut_plane: spec("body", "cut"),
-  move_body: spec("body", "move"),
+  move_body: spec("quad"), // the four-way arrow alone: Move/Rotate/Scale
   scale_body: spec("body", "scale"),
 };
 

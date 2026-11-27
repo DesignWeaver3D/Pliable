@@ -13,10 +13,12 @@ export const MOVE_ARM_PX = 80;
 export const PUSH_PULL_ARM_RATIO = 2.5;
 /** A turn arc runs this many pixels from its center, 120 degrees of it, beyond the move arrows' tips. */
 export const ARC_RADIUS_PX = 110;
+/** The Move/Rotate/Scale turn arcs (handles with a span) sit this many pixels from the center, inside the move arrows' 80 pixel length. */
+export const TURN_ARC_RADIUS_PX = 58;
 export const ARC_HALF_SPAN = Math.PI / 3;
 export const ARC_STEPS = 24;
 /** A scale cube's reference length on screen: dragging it this far changes its factor by one, so the cube follows the pointer. The uniform cube is drawn this many times larger than the axis cubes. */
-export const SCALE_REF_PX = 70;
+export const SCALE_REF_PX = 105;
 export const UNIFORM_CUBE_SIZE = 1.6;
 /** A rotation ring's diameter is this fraction of the shortest side of the 3D view, so it never runs off screen. */
 export const RING_VIEW_FRACTION = 0.5;
