@@ -95,17 +95,17 @@ The relationship chips (which rules carry related faces along) are built. The re
 
 A prioritised list from the workflow comparison. Sizes: S under half a session, M about one, L several.
 
-1. Status line names the armed or default tool and its target ("Drag: push/pull this face"). S. Check: the hint line and first-use tips exist.
-2. Mode options declared as data and shown as chips on a tool (add, cut or new body; both sides; keep the tool; tangent chain). M. Not built as a general mechanism.
-3. Named slots for tools with several picks (target and tool, profile and axis, profile and path, neutral and target faces) instead of selection order. M. Not built.
-4. An always-visible number field with the current value, Tab between fields, replacing the "0 means unchanged" workaround in the resize forms. M. Not built.
-5. A hotkey field in each tool declaration and one key table, plus a repeat-last-command key beside Edit last. S to M. Check: the key table exists (`keys.ts`); repeat-last was not found.
-6. A boolean choice built into the tools that make volume (extrude, revolve, sweep, loft, push/pull). M. Not built.
-7. A failure cue on the model: highlight the faces or edges the kernel names when an operation fails, beside the red status. M. Not built.
-8. Axis lock keys (X, Y, Z) and free direction for move and array tools. L. Shares work with the planned one push/pull path and array gizmos rows in progress.md.
-10. Fillets: tangent chain on by default and a warning when a large radius is applied before a small one. S to M. Not built.
-11. Edit a pattern from one of its members (count, spacing). Needs a light pattern record; see "Stored recipes and arrays". Long term.
-12. Modifier bundles on drag (Shift, Alt, Ctrl variations) once chips exist. S. This is the same topic as the mouse-modifier shortcuts in the planned one push/pull path row.
+- Status line names the armed or default tool and its target ("Drag: push/pull this face"). S. Check: the hint line and first-use tips exist.
+- Mode options declared as data and shown as chips on a tool (add, cut or new body; both sides; keep the tool; tangent chain). M. Not built as a general mechanism.
+- Named slots for tools with several picks (target and tool, profile and axis, profile and path, neutral and target faces) instead of selection order. M. Not built.
+- An always-visible number field with the current value, Tab between fields, replacing the "0 means unchanged" workaround in the resize forms. M. Not built.
+- A hotkey field in each tool declaration and one key table, plus a repeat-last-command key beside Edit last. S to M. Check: the key table exists (`keys.ts`); repeat-last was not found.
+- A boolean choice built into the tools that make volume (extrude, revolve, sweep, loft, push/pull). M. Not built.
+- A failure cue on the model: highlight the faces or edges the kernel names when an operation fails, beside the red status. M. Not built.
+- Axis lock keys (X, Y, Z) and free direction for move and array tools. L. Shares work with the planned one push/pull path and array gizmos rows in progress.md.
+- Fillets: tangent chain on by default and a warning when a large radius is applied before a small one. S to M. Not built.
+- Edit a pattern from one of its members (count, spacing). Needs a light pattern record; see "Stored recipes and arrays". Long term.
+- Modifier bundles on drag (Shift, Alt, Ctrl variations) once chips exist. S. This is the same topic as the mouse-modifier shortcuts in the planned one push/pull path row.
 
 ### Drawing and direct-edit ideas
 
