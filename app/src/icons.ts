@@ -83,6 +83,7 @@ export const TOOL_ICONS: Record<string, Spec> = {
   chamfer_two_distances: spec("edge", "chamfer2"),
   chamfer_distance_angle: spec("edge", "chamfer"),
   hole_editor: spec("hole", "minus"),
+  boss_editor: spec("face", "plus"),
   add_slot: spec("hole", "slot"),
   add_boss: spec("face", "plus"),
   edit_void: spec("hole", "scale"),

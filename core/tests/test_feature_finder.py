@@ -90,3 +90,14 @@ def test_a_rim_edge_leads_to_its_hole():
     topology = scenes.blind()
     info = find_feature(topology, face_id=6).info
     assert find_feature(topology, edge_id=info.rim_edges[0]).faces == [6, 7]
+
+
+def test_only_the_one_finder_calls_the_hole_search():
+    """Every caller goes through feature_finder; the hole search itself is its engine."""
+    from pathlib import Path
+
+    import pliable
+
+    root = Path(pliable.__file__).parent
+    callers = [p.relative_to(root).as_posix() for p in root.rglob("*.py") if "find_hole(" in p.read_text(encoding="utf-8-sig") and p.name not in ("holes.py", "feature_finder.py")]
+    assert callers == []

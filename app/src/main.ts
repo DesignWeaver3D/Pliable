@@ -59,9 +59,10 @@ import { SidePanel } from "./sidepanel.ts";
 import { createModelView } from "./modelview.ts";
 import { createItemDrag } from "./itemdrag.ts";
 import { createPushPullCard } from "./pushpullwire.ts";
-import { createHoleEditor } from "./holeeditorcard.ts";
+import { createHoleEditor, type HoleReply } from "./holeeditorcard.ts";
 import { HOLE_EDITOR_ID, holeEditorTool } from "./holeeditortool.ts";
-import { HOLE_EDITOR_HELPERS } from "./layout.ts";
+import { BOSS_EDITOR_ID, bossEditorTool } from "./bosseditortool.ts";
+import { withoutHelpers } from "./layout.ts";
 import { modeGroupOf, modeGroupTools, modeHeader, MODE_MEMBERS } from "./modetools.ts";
 import { keyNames } from "./platform.ts";
 import { createTestHook } from "./testhook.ts";
@@ -207,7 +208,7 @@ function renderChips() {
 
 /** The tools with a button (the Hole Editor's helper tools are run by its card only). */
 function listedTools(): ToolInfo[] {
-  return tools.filter((t) => !HOLE_EDITOR_HELPERS.has(t.id) && !MODE_MEMBERS.has(t.id));
+  return withoutHelpers(tools).filter((t) => !MODE_MEMBERS.has(t.id));
 }
 
 /** The core's refined list holds the tool (a combined tool counts when any of its modes is in it). */
@@ -470,9 +471,9 @@ function armTool(tool: ToolInfo, surface: Surface) {
     void settleOpenArray().then(() => armTool(tool, surface));
     return;
   }
-  if (tool.id === HOLE_EDITOR_ID) {
+  if (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID) {
     usage.record(tool.id, "start", surface);
-    void holeEditor.start(app.currentSels).then((why) => {
+    void holeEditor.start(app.currentSels, tool.id === BOSS_EDITOR_ID ? "boss" : "hole").then((why) => {
       status.classList.toggle("error", why !== null);
       if (why !== null) status.textContent = why;
     });
@@ -1269,7 +1270,7 @@ function twoDistances(distance: number, toolId?: string) {
 const holeEditor = createHoleEditor({
   toolPanel: () => toolPanel,
   tools: () => tools,
-  classify: (sels) => core.request<{ kind: string; count?: number; pick?: "wall" | "cylinder" | "other" }>("hole_selection", { selection: selectionPayload(sels) }),
+  classify: (sels) => core.request<HoleReply>("hole_selection", { selection: selectionPayload(sels) }),
   selection: () => app.currentSels,
   busy: () => armedTool !== null || !!viewport.interceptor,
 });
@@ -1287,7 +1288,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   tools: () => listedTools(),
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),
-  startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
+  startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
   modeHeader: (tool) => modeHeader(tool, tools, chooseMode),
   waitFor: (tool) => waitForSelection(tool),
   usable: (tool) => (acceptsSelection(tool, expand(tool, app.currentSels)) || acceptsWithRail(tool, expand(tool, app.currentSels), app.chosenSketch) || (tool.id === "move_body" && movableSketch() !== null)) && (app.refined === null || refinedHas(tool.id)),
@@ -1512,7 +1513,7 @@ renderToolbar();
 async function syncWithCore(hadModel: boolean) {
   void showLaunchNotice(core);
   tools = (await core.request<{ tools: ToolInfo[] }>("list_tools")).tools.filter((t) => !t.hidden);
-  tools.push(holeEditorTool()); // the one Hole Editor entry (no tool of its own in the core)
+  tools.push(holeEditorTool(), bossEditorTool()); // the Hole Editor and Boss Editor entries (no tool of their own in the core)
   tools.push(...modeGroupTools(tools)); // one entry per combined tool, its modes being tools of the core
   renderToolbar();
   toolPanel.renderList();

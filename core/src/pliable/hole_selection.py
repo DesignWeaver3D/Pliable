@@ -6,6 +6,7 @@ from OCP.GeomAbs import GeomAbs_Cylinder
 
 from .hole_bore import bore_wall
 from .feature_finder import find_feature
+from .feature_remove import describe
 from .holes import FULL_TURN
 from .ops import OperationError, planar_normal
 
@@ -43,9 +44,17 @@ def _pick_kind(topology, selection) -> str:
     return "wall" if u1 - u0 >= FULL_TURN else "cylinder"
 
 
+def _detected(topology, selection, kind: str, count: int) -> str:
+    """What the card shows before anything is done: the first picked hole or boss in words, or how many there are."""
+    if count > 1:
+        return f"{count} {'bosses' if kind == 'boss' else 'holes'}"
+    found = find_feature(topology, face_id=selection.faces[0], reach=False) if selection.faces else None
+    return describe(found) if found is not None else ""
+
+
 def classify(topology, selection) -> dict:
     """{"kind": ...} where kind is "new" (one flat face: a place for a new hole), "hole" (one hole, picked by any of its faces, its rim or
-    its center dot), "holes" (several holes, each picked by its round wall), "boss" (boss walls only) or "none" (empty, mixed or anything else).
+    its center dot), "holes" (several holes, each picked by its round wall), "boss" (boss walls only, with their count) or "none" (empty, mixed or anything else).
     A single hole also reports "wall", a whole round wall of it (or null), "pick", how the picked face sits in it (Fill needs a round wall picked), and "thread",
     whether one picked face leads to a bore wall that Thread hole can cut (any face of the hole will do, a counterbore or countersink included)."""
     picks = [(i, None) for i in selection.faces] + [(None, e) for e in selection.edges]
@@ -56,13 +65,14 @@ def classify(topology, selection) -> dict:
         distinct = set(found)
         if len(distinct) == 1:
             threadable = len(selection.faces) == 1 and not selection.edges and bore_wall(topology, selection.faces[0]) is not None
-            return {"kind": "hole", "wall": _whole_wall(topology, found[0]), "pick": _pick_kind(topology, selection), "thread": threadable}
+            return {"kind": "hole", "wall": _whole_wall(topology, found[0]), "pick": _pick_kind(topology, selection), "thread": threadable, "detected": _detected(topology, selection, "hole", 1)}
         walls_only = not selection.edges and all(BRepAdaptor_Surface(topology.face(i)).GetType() == GeomAbs_Cylinder for i in selection.faces)
-        return {"kind": "holes", "count": len(distinct)} if walls_only else {"kind": "none"}
+        return {"kind": "holes", "count": len(distinct), "detected": _detected(topology, selection, "hole", len(distinct))} if walls_only else {"kind": "none"}
     if selection.edges or any(h is not None for h in found):
         return {"kind": "none"}
     if len(picks) == 1 and planar_normal(topology.face(selection.faces[0])) is not None:
         return {"kind": "new"}
     if all(_is_boss_wall(topology, i) for i in selection.faces):
-        return {"kind": "boss"}
+        walls = {tuple(find_feature(topology, face_id=i, reach=False).faces) for i in selection.faces}
+        return {"kind": "boss", "count": len(walls), "detected": _detected(topology, selection, "boss", len(walls))}
     return {"kind": "none"}

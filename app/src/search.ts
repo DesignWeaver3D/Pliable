@@ -134,6 +134,7 @@ const TOOL_WORDS: [RegExp, string[]][] = [
   [/^align_face$/, ["align face", "flush", "line up", "make flush", "coplanar", "level"]],
   [/^inset_face$/, ["inset", "inner outline", "offset edges", "border", "margin", "frame"]],
   [/^divide_face$/, ["divide face", "split face", "dividing line", "imprint", "score", "partition"]],
+  [/^hole_editor$|^boss_editor$/, ["resize", "resize hole", "resize boss", "move", "move hole", "move boss", "fill", "fill hole", "remove", "remove hole", "remove boss", "size", "diameter", "position"]], // the tools these editors took over are found by their old names
   [/^edit_void$/, ["edit cut", "pocket", "slot", "resize cut", "cut depth", "void"]],
 ];
 

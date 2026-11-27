@@ -140,7 +140,7 @@
  {
   "id": "delete_face",
   "label": "Defeature",
-  "description": "Removes a feature (a pocket, boss, hole, slot or round) by deleting its faces and extending the neighboring faces to close the gap. Select one or more faces of the feature; if the faces cannot be closed over, it says why.",
+  "description": "Removes a feature (a pocket, boss, hole, slot or round) by deleting its faces and extending the neighboring faces to close the gap. Select one or more faces of the feature (it removes exactly the faces selected; to remove a whole hole or boss, use its editor); if the faces cannot be closed over, it says why.",
   "accepts": {
    "faces": [
     1,
@@ -207,6 +207,115 @@
   ],
   "placement": null,
   "move_vector": null,
+  "starts_from": "selection",
+  "hidden": false,
+  "whole_model_needs_one_body": false,
+  "body_kind": "Body",
+  "keeps_body_order": false
+ },
+ {
+  "id": "remove_feature",
+  "label": "Remove hole / boss",
+  "description": "Fills a whole hole (its counterbore and countersink too) or cuts a whole boss back flush. Select any face of it.",
+  "accepts": {
+   "faces": [
+    1,
+    null
+   ],
+   "edges": [
+    0,
+    0
+   ],
+   "vertices": [
+    0,
+    0
+   ],
+   "bodies": [
+    0,
+    0
+   ],
+   "axes": [
+    0,
+    0
+   ],
+   "any_of": false
+  },
+  "params": [],
+  "related": [],
+  "placement": null,
+  "move_vector": null,
+  "starts_from": "selection",
+  "hidden": false,
+  "whole_model_needs_one_body": false,
+  "body_kind": "Body",
+  "keeps_body_order": false
+ },
+ {
+  "id": "edit_boss",
+  "label": "Edit boss",
+  "description": "Changes the diameter and the position of a boss together, keeping its height. Select its round face; a diameter of 0 leaves it unchanged.",
+  "accepts": {
+   "faces": [
+    1,
+    null
+   ],
+   "edges": [
+    0,
+    0
+   ],
+   "vertices": [
+    0,
+    0
+   ],
+   "bodies": [
+    0,
+    0
+   ],
+   "axes": [
+    0,
+    0
+   ],
+   "any_of": false
+  },
+  "params": [
+   {
+    "name": "diameter",
+    "kind": "length",
+    "default": 0.0,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "dx",
+    "kind": "length",
+    "default": 0.0,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "dy",
+    "kind": "length",
+    "default": 0.0,
+    "drag": false,
+    "options": []
+   },
+   {
+    "name": "dz",
+    "kind": "length",
+    "default": 0.0,
+    "drag": false,
+    "options": []
+   }
+  ],
+  "related": [
+   "equal_radius"
+  ],
+  "placement": null,
+  "move_vector": [
+   "dx",
+   "dy",
+   "dz"
+  ],
   "starts_from": "selection",
   "hidden": false,
   "whole_model_needs_one_body": false,
