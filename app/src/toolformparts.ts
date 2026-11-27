@@ -14,6 +14,8 @@ export interface FormParts {
   /** per_edge parameters: [start, end] inputs per edge. */
   pairInputs: Record<string, HTMLInputElement[][]>;
   rowOf: Record<string, HTMLElement>;
+  /** Call `fn` whenever the selection changes while this form stays open (no polling). */
+  onSelection(fn: () => void): void;
   title: HTMLElement;
   buttons: HTMLElement;
   /** Where the picked base point is now; set by the section that picks one. */

@@ -88,6 +88,7 @@ export class ToolPanel {
   private editBody: number | undefined; // set while an existing primitive body is being edited (its id)
   private timer = 0;
   private inputs: Record<string, HTMLInputElement | HTMLSelectElement> = {};
+  private selectionListeners: (() => void)[] = []; // what the open form wants to know when the selection changes
   private rowOf: Record<string, HTMLElement> = {}; // the row of each field, so a card can hide those a switch makes unneeded
   /** Where the picked base point is now (the move arrows are drawn there); null until a base is picked. */
   private baseNow: (() => Vec3 | null) | null = null;
@@ -159,6 +160,11 @@ export class ToolPanel {
     return this.open !== null;
   }
 
+  /** The selection changed while a form is open: the parts of the form that follow it refresh (typed values stay). */
+  selectionChanged() {
+    if (this.open) for (const fn of this.selectionListeners) fn();
+  }
+
   /** The open form is a card that opened by itself on a selection (not a tool the user started). */
   get isCard(): boolean {
     return this.open !== null && this.card;
@@ -208,9 +214,11 @@ export class ToolPanel {
     title.textContent = editBody === undefined ? tool.label : `Edit ${tool.label.replace(/^Add /, "").toLowerCase()}`;
     const pairInputs: Record<string, HTMLInputElement[][]> = {};
     const rowOf: Record<string, HTMLElement> = {};
+    this.selectionListeners = [];
     const buttons = document.createElement("div");
     const parts: FormParts = {
       tool, host: this.host, initial, card, inputs, pairInputs, rowOf, title, buttons, baseNow: null,
+      onSelection: (fn) => this.selectionListeners.push(fn),
       isOpen: () => this.open === tool,
       anyOpen: () => this.open !== null,
       preview: (delay) => this.schedulePreview(delay),

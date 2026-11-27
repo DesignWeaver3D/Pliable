@@ -14,8 +14,10 @@ export const APPLY_TO_TEXT: { label: string; choices: Record<ApplyTo, { text: st
 /** The parameter of the tool that carries the choice (0 original, 1 copy). */
 export const APPLY_TO_PARAM = "copy";
 
-/** Whether the choice shows: the selection is whole bodies (bodies, or faces that only name a body), not edges, and it is not a kept sketch being moved. */
-export function applyToVisible(selection: readonly { kind: string }[], movingSketch: boolean): boolean {
-  if (movingSketch || selection.length === 0) return false;
+/** Whether the choice shows: the selection is whole bodies (bodies, or faces that only name a body), not edges or vertices, and it is not a kept sketch being moved.
+ *  With nothing selected the tool acts on the whole model, which it does only when the model has one body (with several it waits for a selection). */
+export function applyToVisible(selection: readonly { kind: string }[], movingSketch: boolean, bodyCount: number): boolean {
+  if (movingSketch) return false;
+  if (selection.length === 0) return bodyCount === 1;
   return selection.every((s) => s.kind === "body" || s.kind === "face");
 }

@@ -193,6 +193,7 @@ const chips = $("chips");
 // The hint line and the tip stand above the chips instead of on top of them.
 new ResizeObserver(() => document.documentElement.style.setProperty("--chips-h", `${chips.offsetHeight}px`)).observe(chips);
 function renderChips() {
+  toolPanel.selectionChanged();
   chipsRender({
     chips, viewport, tool: chipTool, changed: () => {
       renderToolbar();
@@ -1290,7 +1291,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   },
   tools: () => listedTools(),
   gizmoCenter: () => viewport.manipulator.items.find((i) => i.info.param === "dx")?.info.anchor ?? null,
-  applyToAvailable: () => applyToVisible(app.currentSels, movableSketch() !== null),
+  applyToAvailable: () => applyToVisible(app.currentSels, movableSketch() !== null, bodyList.order.length),
   scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),

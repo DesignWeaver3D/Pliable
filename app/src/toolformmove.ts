@@ -9,14 +9,12 @@ export const SCALE_FIELDS = ["sx", "sy", "sz", "su"];
 /** The pivot fields are filled by Pick base point, never typed. */
 export const PIVOT_FIELDS = ["pivot", "px", "py", "pz"];
 
-/** "Apply to: Original | Copy" under the pick buttons, for a whole-body selection; it starts on Original each time the tool opens. */
+/** "Apply to: Original | Copy" under the pick buttons, for a whole-body selection (or the whole one-body model). It follows the selection while the form stays open,
+ *  keeps the choice while it shows, and starts on Original each time the tool opens. */
 function applyTo(f: FormParts) {
   const input = f.inputs[APPLY_TO_PARAM];
+  if (!input) return;
   f.rowOf[APPLY_TO_PARAM]?.style.setProperty("display", "none"); // the buttons set the field
-  if (!input || !f.host.applyToAvailable?.()) {
-    if (input) input.value = "0";
-    return;
-  }
   const row = document.createElement("div");
   row.className = "row";
   row.style.cssText = "display:flex;gap:4px;align-items:center";
@@ -46,6 +44,18 @@ function applyTo(f: FormParts) {
   }
   sync();
   (f.rowOf.dx ?? f.buttons).before(row); // directly under the pick buttons, above the move fields
+  const follow = () => {
+    const shown = !!f.host.applyToAvailable?.();
+    const was = row.style.display !== "none";
+    row.style.display = shown ? "flex" : "none";
+    if (!shown && input.value !== "0") {
+      input.value = "0"; // a selection that cannot be copied: back to Original
+      sync();
+      f.preview(0);
+    } else if (shown !== was) sync();
+  };
+  follow();
+  f.onSelection(follow);
 }
 
 export function scaleCubes(f: FormParts) {

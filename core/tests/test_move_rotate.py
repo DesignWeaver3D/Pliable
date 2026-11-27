@@ -334,3 +334,23 @@ def test_the_default_is_still_the_original_and_edges_ignore_copy():
     edge = _chamfer_top_edge(topology)
     result = get_tool("move_body").execute(topology, Selection(edges=[edge]), {"dy": 1, "copy": 1}, preview=False)
     assert not result.copies
+
+
+def test_copy_with_nothing_selected_copies_the_whole_one_body_model():
+    from pliable.ops import solids_of
+
+    s = Session()
+    s.handle({"type": "open_demo", "name": "block"})
+    topology = s.document.current
+    assert len(topology.bodies.bodies) == 1
+    before = solids_of(topology.shape)
+    reply = s.handle({"type": "tool_commit", "tool": "move_body", "selection": {}, "params": {"copy": 1, "dx": 200}})
+    now = s.document.current
+    solids = solids_of(now.shape)
+    assert len(now.bodies.bodies) == 2 and len(solids) == 2
+    assert before[0].IsSame(solids[0])  # the original is the very same shape, in place
+    c0, _ = _centre_size(before[0])
+    c1, _ = _centre_size(solids[1])
+    assert c1 == pytest.approx([c0[0] + 200, c0[1], c0[2]], abs=1e-6)
+    assert now.bodies.bodies[1].name == f"{topology.bodies.bodies[0].name} copy"
+    assert decode_binary(reply)[0]["selection"]["bodies"] == [now.bodies.bodies[1].id]
