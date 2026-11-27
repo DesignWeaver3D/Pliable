@@ -129,6 +129,7 @@ const TOOL_WORDS: [RegExp, string[]][] = [
   [/^bridge$/, ["bridge", "bridge edges", "join edges", "ruled surface"]],
   [/^extrude_edge$/, ["extrude edge", "edge to surface", "sweep edge", "surface from edge", "extrude curve"]],
   [/^concentric_array$/, ["concentric array", "concentric circles", "rings", "radial pattern", "polar", "circular pattern"]],
+  [/^array_modes$/, ["linear array", "circular array", "concentric array", "path array", "array along path", "rings", "radial pattern", "polar", "along edge", "along curve"]],
   [/^path_array$/, ["path array", "array along path", "along edge", "along curve", "path"]],
   [/^center_between$/, ["center between", "centre between", "center hole", "middle", "halfway", "equidistant"]],
   [/^align_face$/, ["align face", "flush", "line up", "make flush", "coplanar", "level"]],

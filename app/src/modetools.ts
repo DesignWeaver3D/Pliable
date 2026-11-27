@@ -6,6 +6,8 @@ export interface ModeGroup {
   id: string;
   label: string;
   description: string;
+  /** What the combined entry takes; the edge and face default is the Fillet/Chamfer one. */
+  accepts?: ToolInfo["accepts"];
   modes: { tool: string; label: string }[];
 }
 
@@ -23,6 +25,18 @@ export const MODE_GROUPS: ModeGroup[] = [
       { tool: "round_face", label: "Face edges" },
     ],
   },
+  {
+    id: "array_modes",
+    label: "Array",
+    description: "Repeats the selected bodies (or the whole model, when it has one body). Linear: copies along one to three directions; Circular: copies around an axis; Concentric: rings of copies around a center; Path: copies along a selected edge or a kept sketch. Select the bodies first (and the path edge for Path), then choose the mode.",
+    accepts: { faces: [0, null], edges: [0, null] }, // nothing selected is fine: the arrays take the whole model when it has one body
+    modes: [
+      { tool: "linear_array", label: "Linear" },
+      { tool: "circular_array", label: "Circular" },
+      { tool: "concentric_array", label: "Concentric" },
+      { tool: "path_array", label: "Path" },
+    ],
+  },
 ];
 
 /** The member tools: they stay registered in the core but have no button of their own. */
@@ -37,7 +51,7 @@ export function modeGroupTools(tools: ToolInfo[]): ToolInfo[] {
   const out: ToolInfo[] = [];
   for (const group of MODE_GROUPS) {
     const first = tools.find((t) => t.id === group.modes[0].tool);
-    if (first) out.push({ id: group.id, label: group.label, description: group.description, accepts: { faces: [0, null], edges: [0, null], anyOf: true }, params: [], startsFrom: "selection", hasHandles: false });
+    if (first) out.push({ id: group.id, label: group.label, description: group.description, accepts: group.accepts ?? { faces: [0, null], edges: [0, null], anyOf: true }, params: [], startsFrom: "selection", hasHandles: false });
   }
   return out;
 }

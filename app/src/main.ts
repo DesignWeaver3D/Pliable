@@ -436,6 +436,13 @@ async function editPrimitive(id: number) {
 
 /** A mode button of a combined tool was pressed: open that mode's tool on the edges. The chamfers measured on a face reopen on the face beside the first edge (twodistances.ts). */
 function chooseMode(member: ToolInfo) {
+  if (modeGroupOf(member.id)?.id === "array_modes") { // the arrays: the same selection, another mode's form (the preview of the old mode is dropped)
+    lastMode.set("array_modes", member.id);
+    toolPanel.close();
+    armedTool = null;
+    if (!waitForSelection(member)) toolPanel.openForm(member, {}, "drawer");
+    return;
+  }
   const needsFace = /^chamfer_|^round_face$/.test(member.id);
   if (!needsFace) lastMode.set(modeGroupOf(member.id)!.id, member.id); // these modes need a face beside the edge: the entry itself starts on the edges alone
   let edges = app.currentSels.filter((s) => s.kind === "edge");
@@ -490,6 +497,7 @@ function armTool(tool: ToolInfo, surface: Surface) {
   if (group?.id === tool.id) { // a combined tool opens the mode used last (the first at first)
     const facesOnly = group.id === "fillet_modes" && app.currentSels.length > 0 && app.currentSels.every((s) => s.kind === "face"); // faces alone round their edges
     const member = tools.find((t) => t.id === (facesOnly ? "round_face" : (lastMode.get(group.id) ?? group.modes[0].tool)));
+    if (member && group.id === "array_modes" && waitForSelection(member)) return; // Path waits for its edge
     if (member) toolPanel.openForm(member, {}, surface);
     return;
   }

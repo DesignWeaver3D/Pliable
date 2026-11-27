@@ -92,6 +92,7 @@ export const TOOL_ICONS: Record<string, Spec> = {
   move_hole: spec("hole", "move"),
   center_between: spec("hole", "equal"),
   fill_hole: spec("hole", "dot"),
+  array_modes: spec("body", "array"),
   linear_array: spec("body", "array"),
   circular_array: spec("body", "ring"),
   concentric_array: spec("body", "ring"),
