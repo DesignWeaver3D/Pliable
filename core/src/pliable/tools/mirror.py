@@ -20,6 +20,7 @@ class Mirror(_PlanarFace):
     origin plane, or a picked plane (a datum plane or any flat face: its point px, py, pz and normal nx, ny, nz); `offset` moves it along its normal."""
 
     id = "mirror"
+    interaction = "others"  # fuses the copy into every open body; "this" fuses only into the body it comes from (shared/bodies.py)
     whole_model_needs_one_body = True
     reference_faces = True  # the selected face only gives the plane
     label = "Mirror"

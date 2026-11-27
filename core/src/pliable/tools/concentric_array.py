@@ -45,6 +45,7 @@ class ConcentricArray(Tool):
     """Copies of the chosen body (the whole model when no face is selected) in concentric rings about an axis, fused with it: the source's own ring first, then `rings - 1` rings, each `spacing` further out along the line from the axis to the source."""
 
     id = "concentric_array"
+    interaction = "others"  # fuses the copies into every open body; "this" fuses only into the body they come from (shared/bodies.py)
     whole_model_needs_one_body = True
     label = "Concentric array"
     description = (

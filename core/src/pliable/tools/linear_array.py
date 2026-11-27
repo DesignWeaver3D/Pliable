@@ -37,6 +37,7 @@ class LinearArray(Tool):
     """Copies of the chosen body (the whole model when no face is selected) in a grid, fused with it. `count` columns along (dx, dy, dz) and `rows` along (dx2, dy2, dz2); each count includes the original."""
 
     id = "linear_array"
+    interaction = "others"  # fuses the copies into every open body; "this" fuses only into the body they come from (shared/bodies.py)
     whole_model_needs_one_body = True
     label = "Linear array"
     description = (
