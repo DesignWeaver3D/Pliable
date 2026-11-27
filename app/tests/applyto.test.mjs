@@ -21,3 +21,9 @@ test("the choice shows only for whole-body selections", () => {
   assert.equal(applyToVisible([], false), false);
   assert.equal(applyToVisible([{ kind: "body" }], true), false); // a kept sketch being moved
 });
+
+test("Move/Rotate/Scale has no merge choice; other tools keep theirs", async () => {
+  const { NO_INTERACTION_CHOICE } = await import("../src/interactionlogic.ts");
+  assert.ok(NO_INTERACTION_CHOICE.has("move_body"));
+  for (const id of ["push_pull", "add_box", "mirror", "hole_editor"]) assert.ok(!NO_INTERACTION_CHOICE.has(id), id);
+});
