@@ -1,5 +1,4 @@
 ﻿/** Reference geometry in the 3D view: the principal axes and origin, and the snap targets built from them. */
-import { BaseMarkerState } from "./basemarker.ts";
 import * as THREE from "three";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -236,7 +235,6 @@ export class PointPicker {
   private line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x5ec8ff, depthTest: false }));
   private current: ReferenceSnap | null = null;
   private done: ((p: number[] | null) => void) | null = null;
-  private readonly base = new BaseMarkerState();
 
   constructor(
     private readonly viewport: Viewport,
@@ -265,8 +263,7 @@ export class PointPicker {
 
   /** Keep a marker at a chosen base point (null removes it). */
   showBase(point: number[] | null) {
-    this.base.show(!!point);
-    this.baseMarker.visible = this.base.visible;
+    this.baseMarker.visible = !!point;
     if (point) this.baseMarker.position.fromArray(point);
   }
 
@@ -275,10 +272,7 @@ export class PointPicker {
     this.reference.setVisible(true);
     const extra = (options.extra ?? []).map((e) => ({ point: new THREE.Vector3(...e.point), label: e.label }));
     const from = options.from ? new THREE.Vector3(...options.from) : null;
-    if (from) {
-      this.showBase(options.from!); // the "from" point of this pick, with its guide line: shown only while the pick is armed
-      this.base.arm();
-    }
+    if (from) this.showBase(options.from!);
     this.viewport.setGizmosHidden(true);
     this.status(`Pick a point: hover the origin, an axis or a face; click to use it, Escape to cancel. ${GIZMOS_HIDDEN}`);
     return new Promise((resolve) => {
@@ -308,8 +302,6 @@ export class PointPicker {
     this.viewport.setGizmosHidden(false);
     this.marker.visible = false;
     this.line.visible = false;
-    this.base.end();
-    this.baseMarker.visible = this.base.visible;
     done(point);
   }
 }
