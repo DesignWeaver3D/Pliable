@@ -102,6 +102,7 @@ Rules for keeping it:
 - [ ] Hole Editor click-away: change a value (or switch the thread on) so the preview shows, then click empty 3D space with a real mouse: the change and the thread should be applied in one undo step like any tool card; with nothing changed the click only closes the card; Escape and Close discard. Default if unanswered: stays as built.
 - [ ] Which tool should take a hole's rim edge (left selected as an edge after Apply, commit `e18ac0a`) as a profile? Once named, it gets checked that it accepts one circular edge. Default if unanswered: no tool is changed.
 - [ ] Preset values still unverified (no readable source): inch 82 degree flat head countersink diameters, and the inch tap drills other than 1/2-13 (the number and letter drills; published tables only list metric-rounded drills that agree within rounding). The metric clearance series and metric 90 degree countersinks are now checked against published tables. The table is `app/src/holepresets.ts`; the header comment says which are which. Default if unanswered: the values stay as entered.
+- [ ] Boss Editor in the running app: drag its grips and apply a boss edit; use Remove in the Boss Editor and the Hole Editor; select a hole and a boss together and see that nothing opens. Default if unanswered: treated as passing.
 
 ### Decisions
 
