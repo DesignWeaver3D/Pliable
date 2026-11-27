@@ -244,6 +244,21 @@ function waitForSelection(tool: ToolInfo): boolean {
   return true;
 }
 
+/** A tool chosen whose selection does not fit: it waits (see waitForSelection) and the panel already shows its parameters, with nothing previewed.
+ *  The form is a card nothing was changed in, so choosing the selection closes it and the waiting tool then starts as usual. Tools that have no form of their own (the editors, the drag tools but Push/Pull) show only the status line. */
+function waitWithPanel(tool: ToolInfo): boolean {
+  if (!waitForSelection(tool)) return false;
+  toolPanel.close(); // the open form (if any) is dropped
+  if (tool.id !== "push_pull") pushPullCard.close();
+  if (tool.id === "push_pull") pushPullCard.open();
+  else if (tool.id !== HOLE_EDITOR_ID && tool.id !== BOSS_EDITOR_ID) {
+    const group = modeGroupOf(tool.id);
+    const shown = group?.id === tool.id ? tools.find((t) => t.id === (lastMode.get(group.id) ?? group.modes[0].tool)) : tool;
+    if (shown && dragParam(shown) === null) toolPanel.openForm(shown, {}, "drawer", undefined, true);
+  }
+  return true;
+}
+
 /** The kept sketch Move/Rotate would move: the sketch whose row was picked, or whose region was picked in the view. */
 function movableSketch(): number | null {
   if (app.pickedRow?.list === "sketch") return app.pickedRow.id;
@@ -404,7 +419,7 @@ const { renderToolbar } = createToolStrip({
   usableTools: () => usableTools(),
   startTool: (tool) => {
     if (fitsSelection(tool)) return armTool(tool, "strip");
-    void settleOpenArray().then(() => { if (waitForSelection(tool)) toolPanel.close(); }); // dimmed: waits for its selection, as in the drawer
+    void settleOpenArray().then(() => { waitWithPanel(tool); }); // dimmed: waits for its selection, as in the drawer
   },
   activeToolId: () => activeStripToolId(),
   helperSignature: () => helperSignature(),
@@ -930,7 +945,7 @@ function commands(): Command[] {
     nofit: !usable.has(tool.id),
     run: () => {
       if (fitsSelection(tool)) return armTool(tool, "search");
-      void settleOpenArray().then(() => { if (waitForSelection(tool)) toolPanel.close(); }); // same wait as the drawer: the open form is dropped
+      void settleOpenArray().then(() => { waitWithPanel(tool); }); // same wait as the drawer
     },
   }));
   const demos: Command[] = [...select.options].filter((option) => option.value).map((option) => ({
@@ -1327,7 +1342,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),
   startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
   modeHeader: (tool) => modeHeader(tool, tools, chooseMode),
-  waitFor: (tool) => waitForSelection(tool),
+  waitFor: (tool) => waitWithPanel(tool),
   usable: (tool) => (acceptsSelection(tool, expand(tool, app.currentSels)) || acceptsWithRail(tool, expand(tool, app.currentSels), app.chosenSketch) || (tool.id === "move_body" && movableSketch() !== null)) && (app.refined === null || refinedHas(tool.id)),
   preview(tool, values, editBody) {
     // One preview in flight at a time, the newest request waiting behind it (latest wins): the core answers in order, so

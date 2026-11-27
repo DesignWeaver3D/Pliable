@@ -27,7 +27,7 @@ export interface ToolPanelHost {
   selectedEdges?(): number[];
   tools(): ToolInfo[];
   usable(tool: ToolInfo): boolean;
-  /** A tool chosen in the list whose selection does not fit yet: the host makes it wait for one and returns true (the form then does not open). */
+  /** A tool chosen in the list whose selection does not fit yet: the host makes it wait for one, shows its parameters itself and returns true. */
   waitFor?(tool: ToolInfo): boolean;
   /** Run the tool with these values without committing (live preview). */
   preview(tool: ToolInfo, values: Record<string, ParamValue>, editBody?: number): Promise<void>;
@@ -131,7 +131,7 @@ export class ToolPanel {
           button.classList.toggle("nofit", !this.host.usable(tool)); // only dimmed: every tool can be chosen, a misfit one waits for its selection
           button.title = toolTooltip(tool);
           button.addEventListener("click", () => void (this.host.settleOpenForm?.() ?? Promise.resolve()).then(() => {
-            if (this.host.waitFor?.(tool)) this.close(); // the open form (if any) is dropped; the tool starts when the selection fits
+            if (this.host.waitFor?.(tool)) return; // the host dropped the open form and shows the waiting tool's parameters; the tool starts when the selection fits
             else if (!this.host.startOwn?.(tool)) this.openForm(tool, {}, "drawer");
           }));
           this.listButtons.set(tool.id, button);
