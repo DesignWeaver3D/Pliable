@@ -105,7 +105,10 @@ export function createToolStrip(d: StripDeps) {
   /** One tool button; a tool the selection does not fit is dimmed but can still be chosen (it waits for its selection). */
   function toolButton(tool: ToolInfo, usable: ReadonlySet<string>, active: string | undefined): HTMLButtonElement {
     const button = document.createElement("button");
-    button.append(toolIcon(tool.id, tool.label), STRIP_LABELS[tool.id] ?? tool.label);
+    const name = document.createElement("span");
+    name.className = "tlabel";
+    name.textContent = STRIP_LABELS[tool.id] ?? tool.label;
+    button.append(toolIcon(tool.id, tool.label), name);
     button.title = toolTooltip(tool);
     button.className = tool.id === active ? "active" : "";
     button.classList.toggle("nofit", !usable.has(tool.id));
@@ -143,6 +146,13 @@ export function createToolStrip(d: StripDeps) {
     more.append(uiIcon("more"), "... More");
     // The first row is the same for every selection; the second row is the grouping for the kind of selection, then its helper buttons.
     d.toolbar.replaceChildren(...top, Object.assign(document.createElement("div"), { className: "rowbreak" }), ...second, ...d.selectionHelpers(), more);
+    // When the first row is wider than the room (drawer open, narrow window) its buttons show icons only, so it stays one row and nothing moves.
+    const box = d.toolbar.getBoundingClientRect();
+    const rects = top.map((b) => b.getBoundingClientRect());
+    const room1 = box.width - 2 * (rects[0] ? rects[0].left - box.left : 0); // the strip's own padding, read from where the first button sits
+    const used = rects.length ? rects[rects.length - 1].right - rects[0].left : 0; // only meaningful while the row has not wrapped: a wrapped row reads wider than the room
+    const wrapped = rects.some((r) => r.top > rects[0].top + 1);
+    if (wrapped || used > room1) for (const b of top) b.classList.add("compact");
   }
 
 
