@@ -12,6 +12,7 @@ the round wall as a solid (`Feature.wall`) and a hole gives the whole cut for co
 """
 
 from functools import cached_property
+from typing import TYPE_CHECKING
 
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Plane, GeomAbs_Torus
@@ -22,9 +23,10 @@ from OCP.gp import gp_Lin, gp_Vec
 
 from .holes import NOT_ROUND, TOL, HoleInfo, _axis_of, _circle_edges, _inward, _on_axis, _parallel, _segment, find_hole
 from .ops import OperationError
-from .shared.hole_groups import Hole
-from .shared.solids import _combine, _cylinder
 from .splitwalls import wall_chain
+
+if TYPE_CHECKING:
+    from .shared.hole_groups import Hole
 
 THREAD_REACH = 1.5  # mm beyond the widest wall that is searched for a thread groove (the standard depth is 0.54 of a pitch, 1.35 mm at most for the metric sizes)
 
@@ -32,7 +34,7 @@ THREAD_REACH = 1.5  # mm beyond the widest wall that is searched for a thread gr
 class Feature:
     """A hole or a boss: `kind` is "hole" or "boss"; `picked` is the face it was found from (None when found from a rim edge)."""
 
-    def __init__(self, topology, kind: str, picked: int | None, wall: Hole | None = None, info: HoleInfo | None = None, reach: bool = True):
+    def __init__(self, topology, kind: str, picked: int | None, wall: "Hole | None" = None, info: HoleInfo | None = None, reach: bool = True):
         self.topology = topology
         self.kind = kind
         self.picked = picked
@@ -124,9 +126,16 @@ def _round_on(face, axis) -> bool:
     return _parallel(other.Direction(), axis.Direction()) and gp_Lin(axis).Distance(other.Location()) < TOL * 10
 
 
-def _wall(topology, face_id: int) -> Hole:
+def _wall(topology, face_id: int) -> "Hole":
     """The round wall of a face as a solid; one face of a split wall stands for the whole wall. Raises when it is not a full round wall."""
+    from .shared.hole_groups import Hole  # here, not at the top: the tools import this module while hole_groups imports them
+
     return Hole(topology.face(face_id), split=len(wall_chain(topology, face_id)) > 1)
+
+
+def wall_of(topology, face_id: int) -> "Hole":
+    """The round wall of one face as a solid (a hole's or a boss's); raises when the face is not a full round wall."""
+    return _wall(topology, face_id)
 
 
 def _coaxial_wall(face, axis) -> bool:
@@ -136,6 +145,8 @@ def _coaxial_wall(face, axis) -> bool:
 
 
 def _whole_cut(topology, face_id: int) -> tuple[object, set[int]] | None:
+    from .shared.solids import _combine, _cylinder  # here, not at the top: the tools import this module
+
     found = _axis_of(topology.face(face_id))
     if found is None:
         return None
@@ -245,6 +256,6 @@ def selected_features(topology, selection) -> list[Feature]:
     return found
 
 
-def selected_walls(topology, selection) -> list[Hole]:
+def selected_walls(topology, selection) -> list["Hole"]:
     """The round wall of each selected hole or boss, as solids the tools clear and place again."""
     return [f.wall for f in selected_features(topology, selection)]

@@ -1,6 +1,7 @@
 """The Align holes / bosses tool."""
 
-from ..shared.hole_groups import _HoleGroup, _holes
+from ..feature_finder import selected_walls
+from ..shared.hole_groups import _HoleGroup
 from ..tools import Accepts, Param, register
 
 
@@ -19,6 +20,6 @@ class AlignHoles(_HoleGroup):
 
     def run(self, topology, selection, values, preview):
         axis = self._axis(values)
-        holes = _holes(topology, selection)
+        holes = selected_walls(topology, selection)
         reference = self._centre(holes[0], axis)
         return self._shift(topology, holes, [reference - self._centre(h, axis) for h in holes], axis)

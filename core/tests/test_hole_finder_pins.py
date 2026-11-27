@@ -34,6 +34,12 @@ PINS = {   'blind': {   6: ({'kind': 'hole', 'pick': 'wall', 'thread': True, 'wa
                        9: ({'kind': 'hole', 'pick': 'other', 'thread': True, 'wall': 7}, [None, None, None, 31200.0])}}
 
 
+def classified(topology, selection):
+    """The selection answer without the card's description of what was found (tested with the editors)."""
+    answer = classify(topology, selection)
+    return {k: v for k, v in answer.items() if k not in ("detected", "count") or answer["kind"] == "holes" and k == "count"}
+
+
 def build(name):
     return split_hole_block() if name == "split" else getattr(scenes, name)()
 
@@ -41,9 +47,9 @@ def build(name):
 @pytest.mark.parametrize("name", list(PINS))
 def test_selection_and_tools_see_each_face_as_before(name):
     topology = build(name)
-    assert {i for i in range(topology.face_count) if classify(topology, Selection(faces=[i]))["kind"] != "new"} == set(PINS[name])
+    assert {i for i in range(topology.face_count) if classified(topology, Selection(faces=[i]))["kind"] != "new"} == set(PINS[name])
     for face, (kind, volumes) in PINS[name].items():
-        assert classify(topology, Selection(faces=[face])) == kind
+        assert classified(topology, Selection(faces=[face])) == kind
         for (tool, params), expected in zip(TOOLS, volumes):
             if expected is None:
                 with pytest.raises(Exception):
@@ -56,23 +62,19 @@ TOOLS = [("fill_hole", {}), ("resize_hole", {"diameter": 8}), ("move_hole", {"dx
 
 
 def _finders(topology, face):
-    """(find_hole summary, Hole.of summary, hole_cutter members) of a face; None where a finder does not accept it."""
-    from pliable.holes import find_hole
+    """(the hole's description, its round wall as a solid, the walls of its whole cut) of a face; None where the finder does not report it."""
+    from pliable.feature_finder import find_feature, wall_of
     from pliable.ops import OperationError
-    from pliable.shared.hole_copy import hole_cutter
-    from pliable.shared.hole_groups import Hole
 
+    feature = find_feature(topology, face_id=face)
+    h = feature.info if feature is not None else None
+    found = None if h is None else (h.faces, round(h.diameter, 3), round(h.depth, 3), h.through, h.bottom, [s["type"] for s in h.stages], [s["type"] for s in h.end_stages], round(h.pass_length, 3))
     try:
-        h = find_hole(topology, face_id=face)
-        found = (h.faces, round(h.diameter, 3), round(h.depth, 3), h.through, h.bottom, [s["type"] for s in h.stages], [s["type"] for s in h.end_stages], round(h.pass_length, 3))
-    except OperationError:
-        found = None
-    try:
-        w = Hole.of(topology, face)
+        w = wall_of(topology, face)
         wall = (w.boss, round(w.radius, 3), round(w.length, 3))
     except OperationError:
         wall = None
-    cut = hole_cutter(topology, face)
+    cut = feature.cutter if feature is not None else None
     return found, wall, None if cut is None else sorted(cut[1])
 
 
@@ -86,8 +88,9 @@ FINDERS = {
     ("stepped", 4): (([2, 3, 4, 5, 6], 6.0, 20.0, True, "through", ["counterbore"], ["counterbore"], 20.0), (False, 3.0, 12.0), [2, 4, 6]),
     ("two_pockets", 6): (([6, 8], 6.0, 8.0, False, "flat", [], [], 12.0), (False, 3.0, 8.0), [6]),
     ("two_pockets", 7): (([7, 9], 12.0, 8.0, False, "flat", [], [], 12.0), (False, 6.0, 8.0), [7]),
-    ("boss", 6): (None, (True, 5.0, 10.0), [6]),
-    ("rounded_edge", 2): (None, None, [2]),
+    ("boss", 6): (None, (True, 5.0, 10.0), None),  # a boss has no hole cut
+
+    ("rounded_edge", 2): (None, None, None),  # a fillet is not reported at all
 }
 
 
