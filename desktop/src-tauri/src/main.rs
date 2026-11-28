@@ -265,6 +265,25 @@ fn remove_old_downloads(root: &Path, now: std::time::SystemTime, age: Duration) 
     }
 }
 
+/// `target` with the extension of the downloaded file `temp` added when the person left it off in the Save As dialog
+/// (the dialog has no file-type filter, so nothing else adds it). A name that already ends in it, in any case, stays.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+fn with_download_extension(target: PathBuf, temp: &Path) -> PathBuf {
+    let Some(ext) = temp.extension().filter(|e| !e.is_empty()) else {
+        return target;
+    };
+    let has_it = target
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(ext));
+    if has_it {
+        return target;
+    }
+    let mut name = target.into_os_string();
+    name.push(".");
+    name.push(ext);
+    PathBuf::from(name)
+}
+
 /// Saving a file from the page is a download. The Linux and macOS windows drop downloads that have no handler, so each
 /// one goes to a temporary file first and, when it has arrived, a Save As dialog asks where to keep it (cancelling discards it).
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
@@ -312,6 +331,7 @@ fn save_download(webview: tauri::Webview, event: DownloadEvent<'_>) -> bool {
             dialog.save_file(move |chosen| {
                 let mut saved = false;
                 if let Some(target) = chosen.and_then(|p| p.into_path().ok()) {
+                    let target = with_download_extension(target, &temp);
                     match fs::copy(&temp, &target) {
                         Ok(_) => saved = true,
                         Err(e) => eprintln!("Cannot save {}: {e}", target.display()),
@@ -510,6 +530,18 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         folder
+    }
+
+    #[test]
+    fn a_saved_name_without_the_file_extension_gets_it() {
+        let temp = Path::new("tmp").join("bracket.plbl");
+        let named = |n: &str| with_download_extension(PathBuf::from(n), &temp);
+        assert_eq!(named("bracket"), PathBuf::from("bracket.plbl"));
+        assert_eq!(named("bracket.v2"), PathBuf::from("bracket.v2.plbl"));
+        assert_eq!(named("bracket.plbl"), PathBuf::from("bracket.plbl"));
+        assert_eq!(named("bracket.PLBL"), PathBuf::from("bracket.PLBL"));
+        let bare = Path::new("tmp").join("pliable-file");
+        assert_eq!(with_download_extension(PathBuf::from("x"), &bare), PathBuf::from("x"));
     }
 
     #[test]
