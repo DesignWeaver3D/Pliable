@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { clickFace, clickableFaces, dragFace, emptySpot, modelView, openApp } from "./app.ts";
+import { clickFace, clickableFaces, dragFace, emptySpot, modelView, openApp, selectFace } from "./app.ts";
 
 const size = (bounds: number[]) => [bounds[3] - bounds[0], bounds[4] - bounds[1], bounds[5] - bounds[2]];
 const volumeOfBox = (bounds: number[]) => size(bounds).reduce((a, b) => a * b, 1);
@@ -20,9 +20,8 @@ test("clicking a face selects it and names it; clicking empty space clears the s
 });
 
 test("a click with Ctrl or Cmd held adds a face to the selection", async ({ page }) => {
-  const [first] = await clickableFaces(page);
-  await clickFace(page, first);
-  const second = (await clickableFaces(page)).find((f) => f.id !== first.id)!; // choosing a face changes the strip's second row, which can cover another face
+  const first = await selectFace(page);
+  const second = (await clickableFaces(page)).find((f) => f.id !== first.id)!;
   await clickFace(page, second, ["ControlOrMeta"]);
   await expect.poll(async () => (await modelView(page)).selection).toEqual([{ kind: "face", id: first.id }, { kind: "face", id: second.id }]);
 });
@@ -36,8 +35,7 @@ test("the pointer over a face is reported as hovering it", async ({ page }) => {
 
 test("dragging a selected face along its arrow pulls it out, and Undo puts it back", async ({ page }) => {
   const before = (await modelView(page)).bounds;
-  const [face] = await clickableFaces(page);
-  await clickFace(page, face);
+  const face = await selectFace(page);
   await dragFace(page, face, 60);
   await expect.poll(async () => (await modelView(page)).canUndo).toBe(true);
   const pulled = (await modelView(page)).bounds;
