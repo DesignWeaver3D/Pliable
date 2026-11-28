@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AltCopyToggle, altCopyApplies, ALT_COPY_TEXT } from "../src/altcopy.ts";
+import { keyNames } from "../src/platform.ts";
 
 function make(applies = true) {
   const state = { copy: false, applies, said: [], sets: [] };
@@ -83,7 +84,7 @@ test("the status line says Alt: copy on or off", () => {
   const { state, tap } = make();
   tap();
   tap();
-  assert.deepEqual(state.said, ["Alt: copy on", "Alt: copy off"]); // Option instead of Alt on a Mac
+  assert.deepEqual(state.said, [keyNames("Alt: copy on"), keyNames("Alt: copy off")]); // Option instead of Alt on a Mac
   assert.equal(ALT_COPY_TEXT.on, "Alt: copy on");
   assert.equal(ALT_COPY_TEXT.off, "Alt: copy off");
 });

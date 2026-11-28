@@ -20,8 +20,9 @@ test("clicking a face selects it and names it; clicking empty space clears the s
 });
 
 test("a click with Ctrl or Cmd held adds a face to the selection", async ({ page }) => {
-  const [first, second] = await clickableFaces(page);
+  const [first] = await clickableFaces(page);
   await clickFace(page, first);
+  const second = (await clickableFaces(page)).find((f) => f.id !== first.id)!; // choosing a face changes the strip's second row, which can cover another face
   await clickFace(page, second, ["ControlOrMeta"]);
   await expect.poll(async () => (await modelView(page)).selection).toEqual([{ kind: "face", id: first.id }, { kind: "face", id: second.id }]);
 });

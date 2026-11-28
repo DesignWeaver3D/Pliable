@@ -25,10 +25,10 @@ export async function faceCount(page: Page): Promise<number> {
   return Number(found[1]);
 }
 
-/** Make one edit to the model with page controls only: add a box with the form's own values. */
+/** Make one edit to the model with page controls only: add a box (the Primitives tool opens on Box) with the form's own values. */
 export async function addBox(page: Page): Promise<void> {
   const before = await faceCount(page);
-  await page.getByRole("button", { name: "Add box" }).click();
+  await page.getByRole("button", { name: "Primitives" }).click();
   await page.locator("#dockbody button:visible", { hasText: /^Apply$/ }).click();
   await expect.poll(() => faceCount(page).catch(() => before)).toBeGreaterThan(before);
 }
