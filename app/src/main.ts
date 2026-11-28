@@ -24,6 +24,7 @@ import { DimensionEditor } from "./dimedit.ts";
 import { KeptSketches } from "./keptsketches.ts";
 import { acceptsWithRail } from "./sketchrail.ts";
 import { SKETCH_CONSTRAINT_KEYS } from "./sketchkeys.ts";
+import { SKETCH_TOOL_KEYS, nextToolForKey } from "./sketchtoolkeys.ts";
 import { deleteAction, isTyping, type RowRef } from "./listdelete.ts";
 import { IS_MAC } from "./platform.ts";
 import { resolvePick } from "./pulldir.ts";
@@ -835,7 +836,7 @@ const keys = new KeyRouter({
     "display.seeThrough": () => viewport.toggleSeeThrough(),
     "ui.shortcuts": () => keys.openSettings(),
     "view.lookAtFace": () => {
-      if (app.currentSels.length === 1 && app.currentSels[0].kind === "face" && !viewport.alignToFace(app.currentSels[0].id)) status.textContent = "Look at face: could not find a view direction for this face";
+      if (app.currentSels.length === 1 && app.currentSels[0].kind === "face" && !viewport.alignToFace(app.currentSels[0].id)) status.textContent = "Align view to face: could not find a view direction for this face";
     },
     measure: () => {
       const why = viewport.toggleMeasureKey();
@@ -849,6 +850,7 @@ const keys = new KeyRouter({
     "history.undo": () => void history("undo"),
     "history.redo": () => void history("redo"),
     "sketch.smartDimension": () => sketch.chooseConstraint("Dimension"),
+    ...Object.fromEntries(SKETCH_TOOL_KEYS.map((k) => [k.id, () => sketch.selectTool(nextToolForKey(k, sketch.activeTool))])),
     ...Object.fromEntries(SKETCH_CONSTRAINT_KEYS.map((k) => [k.id, () => sketch.chooseConstraint(k.constraint)])),
     ...Object.fromEntries(["sketch.undo", "sketch.redo", "sketch.cancel", "sketch.finish", "sketch.delete"].map((id) => [id, (e: KeyboardEvent) => sketch.onKey(e)])),
   },

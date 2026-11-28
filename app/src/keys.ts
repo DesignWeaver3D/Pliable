@@ -10,6 +10,7 @@
  */
 
 import { SKETCH_CONSTRAINT_KEYS } from "./sketchkeys.ts";
+import { SKETCH_TOOL_KEYS } from "./sketchtoolkeys.ts";
 import { keyNames } from "./platform.ts";
 
 export type KeyClass =
@@ -50,8 +51,8 @@ export const KEY_COMMANDS: KeyCommand[] = [
     class: "view" as const,
     defaults: [`Digit${n}`, `Numpad${n}`],
   })),
-  { id: "view.projection", label: "Toggle perspective / orthographic", class: "view", defaults: ["P"] },
-  { id: "view.lookAtFace", label: "Look at selected face", class: "view", defaults: ["V"] },
+  { id: "view.projection", label: "Toggle perspective / orthographic", class: "view", defaults: ["Shift+O"] },
+  { id: "view.lookAtFace", label: "Align view to selected face", class: "view", defaults: ["Shift+F"] },
   { id: "ui.shortcuts", label: "Show keyboard shortcuts", class: "view", defaults: ["Shift+?"] },
   { id: "display.seeThrough", label: "Toggle see-through selection", class: "display", defaults: ["X"] },
   { id: "display.drawer", label: "Show or hide the tool drawer", class: "display", defaults: ["T"], notInSketch: true },
@@ -68,6 +69,7 @@ export const KEY_COMMANDS: KeyCommand[] = [
   { id: "sketch.cancel", label: "Sketch: cancel the step, then leave", class: "view", defaults: ["Escape"], onlyInSketch: true, fixed: true, anyFocus: true },
   { id: "sketch.finish", label: "Sketch: finish the line chain", class: "view", defaults: ["Enter"], onlyInSketch: true, fixed: true },
   { id: "sketch.smartDimension", label: "Sketch: smart dimension the selection", class: "arm", defaults: ["D"], onlyInSketch: true },
+  ...SKETCH_TOOL_KEYS.map((k) => ({ id: k.id, label: k.label, class: "arm" as const, defaults: k.defaults, onlyInSketch: true })),
   ...SKETCH_CONSTRAINT_KEYS.map((k) => ({ id: k.id, label: `Sketch: ${k.constraint.toLowerCase()} constraint on the selection`, class: "arm" as const, defaults: k.defaults, onlyInSketch: true })),
   { id: "sketch.delete", label: "Sketch: delete selection (Ctrl+Z restores)", class: "history", defaults: ["Delete", "Backspace"], onlyInSketch: true, fixed: true },
 ];
