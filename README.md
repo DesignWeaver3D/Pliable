@@ -50,7 +50,7 @@ See [ROADMAP.md](ROADMAP.md) for the architecture, ordered milestones, open ques
 
 ## Get Involved
 
-Pliable is looking for frontend developers, Python/CAD developers, UX designers, and direct modeling users willing to share workflows. See [ROADMAP.md](ROADMAP.md#get-involved) for details, and open an issue to start a conversation.
+Pliable is looking for frontend developers, Python/CAD developers, UX designers, and direct modeling users willing to share workflows. See [ROADMAP.md](ROADMAP.md#get-involved) for details, and open an issue to start a conversation. When you report a bug, attach the project if you can: GitHub does not accept `.plbl` files, but a `.plbl` file is a zip archive, so add `.zip` to its name (`part.plbl.zip`) before attaching it.
 
 ## Running from source
 

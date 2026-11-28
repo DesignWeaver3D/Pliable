@@ -13,6 +13,6 @@ labels: bug
 ```
 ```
 
-**STEP file** (if the problem is with a file, attach it, or say it is private)
+**Project or STEP file** (if the problem is with a file, attach it, or say it is private. GitHub does not accept `.plbl` files, but a `.plbl` file is a zip archive: add `.zip` to its name, for example `part.plbl.zip`, and attach that)
 
 **Browser and OS** (Chrome only is tested)
