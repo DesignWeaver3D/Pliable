@@ -160,6 +160,7 @@ export const UI_ICONS: Record<string, string> = {
   more: '<circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   caret: '<path d="M6 9l6 6 6-6"/>',
+  boxselect: '<path d="M13 4H4v14h6" stroke-dasharray="2.6 2.2"/><path d="M13 4h7v6" stroke-dasharray="2.6 2.2"/><path d="M13 11l7 3-3 1.5L15.5 19z" fill="currentColor" fill-opacity=".35"/>',
   trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
   edit: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
