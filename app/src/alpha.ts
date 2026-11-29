@@ -225,11 +225,11 @@ export function showMessage(text: string): void {
   area.select();
 }
 
-/** Adds the diagnostics button to the top bar. */
-export function installAlphaUi(bar: HTMLElement, core: Requester): void {
+/** Adds the diagnostics button as the last item of the PLIABLE menu panel. */
+export function installAlphaUi(menu: HTMLElement, core: Requester): void {
   const diag = document.createElement("button");
   diag.textContent = "Copy diagnostics";
   diag.title = "Show the details a bug report needs, then copy them";
   diag.onclick = () => void showDiagnostics(core);
-  bar.append(diag);
+  menu.append(diag);
 }

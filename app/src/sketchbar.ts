@@ -23,7 +23,7 @@ export interface SketchBarDeps {
   /** The plane square to the camera (viewplane.ts). */
   viewPlane(): any;
   status(text: string, error?: boolean): void;
-  /** Open the diagnostics dialog (the same report as the top bar button). */
+  /** Open the diagnostics dialog (the same report as the PLIABLE menu item). */
   diagnostics(): void;
 }
 
@@ -71,7 +71,7 @@ export class SketchBar {
       sketch.start(reply.plane, reply.reference, reply.unwrapped ? ids : null, reply.distortion);
     } catch (e) {
       this.problem = (e as Error).message;
-      this.d.status(`Cannot sketch on this selection: ${this.problem} (Copy diagnostics at the top has a report)`, true);
+      this.d.status(`Cannot sketch on this selection: ${this.problem} (Copy diagnostics in the PLIABLE menu has a report)`, true);
     }
     this.key = "";
     this.render();

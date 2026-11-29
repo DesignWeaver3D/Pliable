@@ -98,7 +98,7 @@ core.hiddenBodies = () => [...bodyView.hidden];
 core.interactChoice = () => interaction.sent();
 core.onInteract = (report) => interaction.setReport(report);
 usage.attach(core);
-installAlphaUi($("bar"), core);
+installAlphaUi($("menupanel"), core);
 installMessageLog(status, showMessage); // errors and warnings are kept for Copy diagnostics; a click on a cut-short message shows it whole
 // An error or warning stays until clicked; plain messages fade after a few seconds unless a tool, sketch or connection attempt is still using them.
 installStatusGuard(status, {
