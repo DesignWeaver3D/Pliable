@@ -119,7 +119,6 @@ export const SETTING_ENTRIES: { id: string; label: string; keywords: string[] }[
   { id: "displayDecimals", label: "Display precision", keywords: ["decimals", "rounding", "digits", "places", "numbers", "dimensions"] },
   { id: "decimalComma", label: "Comma as decimal", keywords: ["decimal", "separator", "point", "period", "european", "numbers", "typing", "locale"] },
   { id: "sharpAngle", label: "Sharp edge angle", keywords: ["crease", "select edges", "degrees"] },
-  { id: "boxKind", label: "Box selects", keywords: ["marquee", "rubber band", "drag box", "edges", "faces", "vertices"] },
   { id: "seeThroughOpacity", label: "See-through opacity", keywords: ["transparency", "alpha", "faces"] },
   { id: "randomBodyColors", label: "Random body colors", keywords: ["colour", "color", "muted", "bodies", "solids", "names", "tint"] },
   { id: "glossyLook", label: "Glossy plastic look", keywords: ["material", "shiny", "gloss", "realistic", "reflection", "flat", "graphics", "slow"] },
@@ -150,8 +149,6 @@ export function settingValue(id: string): string {
       return settings.glossyLook ? "on" : "off";
     case "randomBodyColors":
       return settings.randomBodyColors ? "on" : "off";
-    case "boxKind":
-      return settings.boxKind;
     case "buttonStyle":
       return settings.buttonStyle === "stacked" ? "stacked" : "in-line";
     case "interfaceScale":
@@ -200,21 +197,6 @@ export function createSettingsWindow(host: HTMLElement) {
     row.append(text, input);
     return row;
   };
-  const boxRow = document.createElement("label");
-  boxRow.title = "What dragging a box selects. All takes faces, edges and vertices together; holding F, E or V while dragging restricts it to one kind.";
-  const boxText = document.createElement("span");
-  boxText.textContent = "Box selects";
-  const boxSelect = document.createElement("select");
-  for (const [value, name] of [["auto", "All (faces, edges, vertices)"], ["edge", "Edges"], ["face", "Faces"], ["vertex", "Vertices"]]) {
-    const o = document.createElement("option");
-    o.value = value;
-    o.textContent = name;
-    boxSelect.append(o);
-  }
-  boxSelect.title = boxRow.title;
-  boxSelect.value = settings.boxKind;
-  boxSelect.onchange = () => updateSettings({ boxKind: boxSelect.value as Settings["boxKind"] });
-  boxRow.append(boxText, boxSelect);
   const styleRow = document.createElement("label");
   styleRow.title = "How tool buttons that show a name look. In-line puts the icon beside the name. Stacked puts a larger icon above the name, which is easier to see. Applies to the top tool strip and the sketch drawing and constraint buttons";
   const styleText = document.createElement("span");
@@ -326,7 +308,6 @@ export function createSettingsWindow(host: HTMLElement) {
     openKeys?.();
   };
   const build = () => {
-    boxRow.dataset.setting = "boxKind";
     styleRow.dataset.setting = "buttonStyle";
     scaleRow.dataset.setting = "interfaceScale";
     hintsRow.dataset.setting = "hints";
@@ -335,7 +316,6 @@ export function createSettingsWindow(host: HTMLElement) {
     glossRow.dataset.setting = "glossyLook";
     matRow.dataset.setting = "material";
     keysButton.dataset.setting = "keys";
-    boxSelect.value = settings.boxKind;
     hintsCheck.checked = hintsBinding?.get() ?? true;
     return rows();
   };
@@ -346,7 +326,6 @@ export function createSettingsWindow(host: HTMLElement) {
     slider("Display precision", "displayDecimals", 1, MAX_DECIMALS, "How many decimals lengths and values show and how finely mouse drags round, up to 8. It covers measurements, dimensions, tool forms and handle labels. Zeros after the last digit are never shown, so 10 stays 10. The core always works at full precision."),
     commaRow,
     slider("Sharp edge angle", "sharpAngle", 5, 90, "Sharp edges selects connected edges whose faces meet at this angle or more."),
-    boxRow,
     styleRow,
     scaleRow,
     slider("See-through opacity", "seeThroughOpacity", 0, 60, "How visible the faces stay while see-through is on. 0 is fully clear; higher shows the surface more."),

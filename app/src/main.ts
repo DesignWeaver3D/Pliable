@@ -33,6 +33,7 @@ import { DatumPlanes } from "./datumplanes.ts";
 import type { DatumPlane, MirrorMode } from "./datumcorners.ts";
 import { connectCore } from "./coreconnect.ts";
 import { installHoleCentreMove } from "./holecentremove.ts";
+import { installBoxKindControl } from "./boxkindcontrol.ts";
 import { SETTING_ENTRIES, createSettingsWindow, onSettingsChange, openSettings, setHintsBinding, setKeysOpener, settingValue, settings } from "./settings.ts";
 import { MeasurePanel, type MeasureReply } from "./measure.ts";
 import { KeyRouter } from "./keyrouter.ts";
@@ -123,6 +124,7 @@ core.onBusy = (busy) => {
 const measurePanel = new MeasurePanel($("measure"));
 const dimensionOverlay = new DimensionOverlay($("viewport"), () => viewport.camera);
 createSettingsWindow(document.body);
+installBoxKindControl($("boxkind") as HTMLSelectElement);
 const navCube = new NavCube($("navcube"), viewport);
 const reference = new ReferenceView(viewport);
 const pointPicker = new PointPicker(viewport, reference, (text) => (status.textContent = text));

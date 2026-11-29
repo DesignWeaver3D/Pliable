@@ -58,7 +58,7 @@ export function updateFilterBadge(view: BoxSelectContext) {
   const badge = view.filterBadge;
   badge.replaceChildren();
   const label = document.createElement("span");
-  label.textContent = `Box selects ${shown}s only${view.heldKind ? " (key held)" : " (set in Settings)"}`;
+  label.textContent = `Box selects ${shown}s only${view.heldKind ? " (key held)" : " (set in the top bar)"}`;
   badge.append(label);
   if (!view.heldKind && fixed) {
     const reset = document.createElement("button");
