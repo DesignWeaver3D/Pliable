@@ -1,8 +1,8 @@
-/** Box selection in the 3D view: the dragged rectangle, the badge that says what it selects, and the items it takes. */
+/** Box selection in the 3D view: the dragged rectangle, and the items it takes. */
 import * as THREE from "three";
 import { pointInRect, segmentHitsRect, segmentsInBox, triangleHitsRect, trianglesInBox, type Rect } from "./boxselect.ts";
 import { DepthProbe } from "./occlusion.ts";
-import { settings, updateSettings } from "./settings.ts";
+import { settings } from "./settings.ts";
 import type { Kind, Sel } from "./viewport.ts";
 import { occluded } from "./viewpick.ts";
 import { clickOrProfile } from "./viewsketchpick.ts";
@@ -10,7 +10,7 @@ import { selectItems } from "./viewselection.ts";
 import type { Viewport } from "./viewport.ts";
 
 /** The part of the Viewport this file uses. */
-export type BoxSelectContext = Pick<Viewport, "box" | "boxEl" | "camera" | "centreDots" | "centresShown" | "curveTargets" | "data" | "faceStarts" | "bodyMeshes" | "filterBadge" | "ghostMaterial" | "ghosted" | "heldKind" | "hoverLine" | "hoverMark" | "hovered" | "lastClick" | "markSource" | "mesh" | "model" | "onHoverBody" | "onProfileClick" | "onSelect" | "onSketchCurveClick" | "originAxisHalf" | "pixelSizeAtDistance" | "probe" | "profileTargets" | "raycaster" | "relatedMarks" | "renderer" | "sectionClip" | "selected" | "selectedLine" | "selectedMarks" | "surfaceMaterial">;
+export type BoxSelectContext = Pick<Viewport, "box" | "boxEl" | "camera" | "centreDots" | "centresShown" | "curveTargets" | "data" | "faceStarts" | "bodyMeshes" | "ghostMaterial" | "ghosted" | "heldKind" | "hoverLine" | "hoverMark" | "hovered" | "lastClick" | "markSource" | "mesh" | "model" | "onHoverBody" | "onProfileClick" | "onSelect" | "onSketchCurveClick" | "originAxisHalf" | "pixelSizeAtDistance" | "probe" | "profileTargets" | "raycaster" | "relatedMarks" | "renderer" | "sectionClip" | "selected" | "selectedLine" | "selectedMarks" | "surfaceMaterial">;
 
 export function updateBox(view: BoxSelectContext, e: PointerEvent) {
   const b = view.box!;
@@ -37,36 +37,6 @@ export function cancelBox(view: BoxSelectContext) {
   view.boxEl?.remove();
   view.boxEl = null;
   view.heldKind = null;
-  updateFilterBadge(view);
-}
-
-/** A small badge says what a box drag will select whenever a key is held or the setting fixes the kind; its button clears the setting. */
-export function updateFilterBadge(view: BoxSelectContext) {
-  const fixed = settings.boxKind !== "auto" ? settings.boxKind : null;
-  const shown = view.heldKind ?? fixed;
-  if (!shown || shown === "body") {
-    view.filterBadge?.remove();
-    view.filterBadge = null;
-    return;
-  }
-  if (!view.filterBadge) {
-    const badge = document.createElement("div");
-    badge.style.cssText = "position:fixed;left:50%;bottom:60px;transform:translateX(-50%);z-index:5;display:flex;gap:8px;align-items:center;padding:4px 10px;border-radius:12px;background:#2b2b2b;color:#eee;font:12px sans-serif;border:1px solid #4fc3f7";
-    document.body.appendChild(badge);
-    view.filterBadge = badge;
-  }
-  const badge = view.filterBadge;
-  badge.replaceChildren();
-  const label = document.createElement("span");
-  label.textContent = `Box selects ${shown}s only${view.heldKind ? " (key held)" : " (set in the top bar)"}`;
-  badge.append(label);
-  if (!view.heldKind && fixed) {
-    const reset = document.createElement("button");
-    reset.textContent = "Reset";
-    reset.title = "Go back to choosing the kind from what is selected";
-    reset.onclick = () => updateSettings({ boxKind: "auto" });
-    badge.append(reset);
-  }
 }
 
 export function finishBox(view: BoxSelectContext, e: PointerEvent) {

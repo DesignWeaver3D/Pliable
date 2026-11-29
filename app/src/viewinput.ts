@@ -4,7 +4,7 @@ import { doubleClickBody } from "./bodylogic.ts";
 import type { Kind } from "./viewport.ts";
 import { pick, pickHit } from "./viewpick.ts";
 import { clickOrProfile, curveUnder, profileUnder } from "./viewsketchpick.ts";
-import { cancelBox, finishBox, updateBox, updateFilterBadge } from "./viewboxselect.ts";
+import { cancelBox, finishBox, updateBox } from "./viewboxselect.ts";
 import { closeSimilarMenu, openSimilarMenu } from "./viewsimilarmenu.ts";
 import { clickSelect, isSelected, selectItems, setHover } from "./viewselection.ts";
 import { drawMeasures, endMeasure, nearestMeasure } from "./viewdragmeasure.ts";
@@ -14,7 +14,7 @@ import { moveDivideDrag, startDivideDrag } from "./viewdividedrag.ts";
 import type { Viewport } from "./viewport.ts";
 
 /** The part of the Viewport this file uses. */
-export type InputContext = Pick<Viewport, "bodyMeshes" | "box" | "boxEl" | "camera" | "centreDots" | "centreDrag" | "centresShown" | "controls" | "curveTargets" | "data" | "divideDrag" | "divideFrame" | "drag" | "dragReleased" | "eyedropper" | "faceStarts" | "filterBadge" | "ghostMaterial" | "ghosted" | "handleStartsItemDrag" | "heldKind" | "holdDrag" | "hoverLine" | "hoverMark" | "hovered" | "interceptor" | "lastClick" | "lastDistance" | "manipulator" | "markSource" | "measureAll" | "measureHot" | "measureHover" | "measureMode" | "measureSel" | "measures" | "mesh" | "model" | "onCentreDrag" | "onDivideDrag" | "onEdgeLoop" | "onEyedropCancel" | "onFaceBody" | "onHoverBody" | "onItemDrag" | "onMeasureChange" | "onProfileClick" | "onProfileHover" | "onSelect" | "onSketchCurveClick" | "onSketchDouble" | "originAxisHalf" | "pixelSizeAtDistance" | "primaryMeasure" | "probe" | "profileTargets" | "pullDirection" | "pullGizmo" | "raycaster" | "relatedMarks" | "renderer" | "rightDown" | "sectionClip" | "selected" | "selectedLine" | "selectedMarks" | "similarMenu" | "surfaceMaterial" | "toPixels" | "toolOpen">;
+export type InputContext = Pick<Viewport, "bodyMeshes" | "box" | "boxEl" | "camera" | "centreDots" | "centreDrag" | "centresShown" | "controls" | "curveTargets" | "data" | "divideDrag" | "divideFrame" | "drag" | "dragReleased" | "eyedropper" | "faceStarts" | "ghostMaterial" | "ghosted" | "handleStartsItemDrag" | "heldKind" | "holdDrag" | "hoverLine" | "hoverMark" | "hovered" | "interceptor" | "lastClick" | "lastDistance" | "manipulator" | "markSource" | "measureAll" | "measureHot" | "measureHover" | "measureMode" | "measureSel" | "measures" | "mesh" | "model" | "onCentreDrag" | "onDivideDrag" | "onEdgeLoop" | "onEyedropCancel" | "onFaceBody" | "onHoverBody" | "onItemDrag" | "onMeasureChange" | "onProfileClick" | "onProfileHover" | "onSelect" | "onSketchCurveClick" | "onSketchDouble" | "originAxisHalf" | "pixelSizeAtDistance" | "primaryMeasure" | "probe" | "profileTargets" | "pullDirection" | "pullGizmo" | "raycaster" | "relatedMarks" | "renderer" | "rightDown" | "sectionClip" | "selected" | "selectedLine" | "selectedMarks" | "similarMenu" | "surfaceMaterial" | "toPixels" | "toolOpen">;
 
 /** Attach the view's pointer, context-menu and key listeners. */
 export function wireInput(view: InputContext) {
@@ -151,7 +151,6 @@ export function wireInput(view: InputContext) {
       if (!kind || !view.box || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopImmediatePropagation(); // while a box is being dragged these keys choose what it selects, not a tool shortcut
       view.heldKind = kind;
-      updateFilterBadge(view);
     },
     true,
   );
@@ -160,7 +159,6 @@ export function wireInput(view: InputContext) {
     (e) => {
       if (!heldKey(e) || !view.heldKind) return;
       view.heldKind = null;
-      updateFilterBadge(view);
     },
     true,
   );

@@ -24,7 +24,6 @@ import { fitAll, fitSelected, frame as frameBox } from "./viewfit.ts";
 import { faceUnder, pickModelItem } from "./viewpick.ts";
 import { installTreeRaycast } from "./viewraycast.ts";
 import { createDrawPacing, wakeOnActivity } from "./drawpacing.ts";
-import { updateFilterBadge } from "./viewboxselect.ts";
 import { applyBodyColors, applyGhost, applySeeThrough, syncSectionClip } from "./viewlook.ts";
 import { slideBodies } from "./viewslide.ts";
 import { BandStrip } from "./bandstrip.ts";
@@ -107,7 +106,6 @@ export class Viewport {
   boxEl: HTMLDivElement | null = null;
   /** Kind of item a box drag selects while F (faces), E (edges) or V (vertices) is held; null when no key is held. */
   heldKind: Kind | null = null;
-  filterBadge: HTMLDivElement | null = null;
   rightDown: { x: number; y: number } | null = null;
   similarMenu: HTMLDivElement | null = null;
   /** Last see-through click, so clicking the same spot again picks the next face behind. */
@@ -295,9 +293,7 @@ export class Viewport {
     onSettingsChange(() => {
       applySeeThrough(this);
       applyBodyColors(this);
-      updateFilterBadge(this);
     });
-    updateFilterBadge(this);
     this.resize();
     // A frame that throws must not end the loop (three.js stops calling it after a throw, which left the view blank): each part is guarded.
     const parts: [string, () => void][] = [
