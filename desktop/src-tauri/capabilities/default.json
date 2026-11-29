@@ -1,7 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The shell loads only the local core's page; it needs no extra permissions.",
+  "description": "The shell loads only the local core's page; the page may only set its own window's zoom (the interface scale setting).",
   "windows": ["main"],
-  "permissions": []
+  "remote": {
+    "urls": ["http://127.0.0.1:*/*", "http://localhost:*/*"]
+  },
+  "permissions": ["core:webview:allow-set-webview-zoom"]
 }

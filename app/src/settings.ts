@@ -1,6 +1,7 @@
 import { uiIcon } from "./icons.ts";
 import { setDecimals, DEFAULT_DECIMALS, MAX_DECIMALS } from "./precision.ts";
 import { setDecimalComma } from "./numberformat.ts";
+import { numericField, fieldNumber, fieldText } from "./numberfield.ts";
 import { MATERIALS, DEFAULT_MATERIAL_ID, getMaterial } from "./materials.ts";
 /** User settings kept in the browser. Read the values through `settings`; they change live. */
 export interface Settings {
@@ -30,10 +31,12 @@ export interface Settings {
   showScaleCubes: boolean;
   /** How tool buttons that show a name are laid out: "inline" puts the icon beside the name, "stacked" puts a larger icon above it. */
   buttonStyle: "inline" | "stacked";
+  /** Size of the whole interface in percent (50 to 300, steps of 5). It scales through the desktop window's page zoom, so it does nothing in a browser tab. */
+  interfaceScale: number;
 }
 
 const KEY = "pliable.settings";
-const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true, buttonStyle: "inline" };
+const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true, buttonStyle: "inline", interfaceScale: 100 };
 
 export const settings: Settings = { ...DEFAULTS };
 const listeners: Array<() => void> = [];
@@ -47,9 +50,31 @@ try {
   /* storage can be blocked; defaults apply */
 }
 if (settings.buttonStyle !== "stacked") settings.buttonStyle = "inline"; // only the two known values
+settings.interfaceScale = clampScale(settings.interfaceScale);
 setDecimals(settings.displayDecimals);
 setDecimalComma(settings.decimalComma);
 applyButtonStyle();
+
+/** An interface scale in percent, rounded to a step of 5 and kept within 50 to 300. */
+export function clampScale(percent: number): number {
+  if (!Number.isFinite(percent)) return DEFAULTS.interfaceScale;
+  return Math.min(300, Math.max(50, Math.round(percent / 5) * 5));
+}
+
+let appliedScale = 100;
+/** Zoom the desktop window's page to the interface scale (the shell lets the page call this one command). A plain browser tab has no shell, so nothing happens. */
+function applyInterfaceScale() {
+  if (settings.interfaceScale === appliedScale) return;
+  const invoke = (globalThis as any).__TAURI_INTERNALS__?.invoke;
+  if (typeof invoke !== "function") return;
+  appliedScale = settings.interfaceScale;
+  try {
+    Promise.resolve(invoke("plugin:webview|set_webview_zoom", { value: appliedScale / 100 })).catch(() => {});
+  } catch {
+    /* the zoom is only a convenience; a failure leaves the page at its current size */
+  }
+}
+applyInterfaceScale(); // at startup, so the saved scale comes back after a restart
 
 /** Put the button style on the page: the style sheet lays out every named tool button from this one class. */
 function applyButtonStyle() {
@@ -65,6 +90,8 @@ export function updateSettings(patch: Partial<Settings>) {
   setDecimals(settings.displayDecimals);
   setDecimalComma(settings.decimalComma);
   applyButtonStyle();
+  settings.interfaceScale = clampScale(settings.interfaceScale);
+  applyInterfaceScale();
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
@@ -99,6 +126,7 @@ export const SETTING_ENTRIES: { id: string; label: string; keywords: string[] }[
   { id: "glossyLook", label: "Glossy plastic look", keywords: ["material", "shiny", "gloss", "realistic", "reflection", "flat", "graphics", "slow"] },
   { id: "material", label: "Default material", keywords: ["body", "plastic", "pla", "petg", "abs", "asa", "resin", "metal", "steel", "aluminium", "copper", "gold", "silver", "titanium", "cobalt", "look", "density"] },
   { id: "buttonStyle", label: "Button style", keywords: ["tool buttons", "icons", "stacked", "in-line", "inline", "names", "labels", "toolbar", "larger icons"] },
+  { id: "interfaceScale", label: "Interface scale", keywords: ["zoom", "size", "bigger", "larger", "text", "icons", "buttons", "ui", "dpi", "percent", "desktop app"] },
   { id: "hints", label: "Hints", keywords: ["tips", "help line", "learning", "turn off"] },
   { id: "keys", label: "Keyboard shortcuts", keywords: ["hotkeys", "bindings", "rebind"] },
 ];
@@ -129,6 +157,8 @@ export function settingValue(id: string): string {
       return settings.boxKind;
     case "buttonStyle":
       return settings.buttonStyle === "stacked" ? "stacked" : "in-line";
+    case "interfaceScale":
+      return `${settings.interfaceScale} %`;
     case "hints":
       return hintsBinding ? (hintsBinding.get() ? "on" : "off") : "";
     default:
@@ -213,6 +243,36 @@ export function createSettingsWindow(host: HTMLElement) {
   styleSelect.onchange = () => updateSettings({ buttonStyle: styleSelect.value as Settings["buttonStyle"] });
   styleRow.append(styleText, styleSelect);
   onSettingsChange(() => (styleSelect.value = settings.buttonStyle));
+  const scaleRow = document.createElement("label");
+  scaleRow.title = "Make text, icons and buttons larger or smaller, from 50 to 300 percent. Works in the desktop app only; a browser tab uses the browser's own zoom (Ctrl and +)";
+  const scaleText = document.createElement("span");
+  const scaleRange = document.createElement("input");
+  scaleRange.type = "range";
+  scaleRange.min = "50";
+  scaleRange.max = "300";
+  scaleRange.step = "5";
+  scaleRange.title = scaleRow.title;
+  const scaleBox = numericField(document.createElement("input"));
+  scaleBox.size = 4;
+  scaleBox.title = scaleRow.title;
+  const scaleReset = document.createElement("button");
+  scaleReset.textContent = "Reset";
+  scaleReset.title = "Put the interface scale back to 100 percent";
+  const showScale = () => {
+    scaleText.textContent = "Interface scale (%)";
+    scaleRange.value = String(settings.interfaceScale);
+    if (document.activeElement !== scaleBox) scaleBox.value = fieldText(settings.interfaceScale);
+  };
+  scaleRange.oninput = () => updateSettings({ interfaceScale: fieldNumber(scaleRange) ?? settings.interfaceScale });
+  scaleBox.onchange = () => {
+    const n = fieldNumber(scaleBox);
+    updateSettings({ interfaceScale: n === null ? settings.interfaceScale : n });
+    scaleBox.value = fieldText(settings.interfaceScale);
+  };
+  scaleReset.onclick = () => updateSettings({ interfaceScale: DEFAULTS.interfaceScale });
+  scaleRow.append(scaleText, scaleRange, scaleBox, scaleReset);
+  showScale();
+  onSettingsChange(showScale);
   const colorsRow = document.createElement("label");
   colorsRow.title = "Give every body its own muted color in the 3D view, with its name in the body list in the same color";
   const colorsCheck = document.createElement("input");
@@ -289,6 +349,7 @@ export function createSettingsWindow(host: HTMLElement) {
     seeThrough.dataset.setting = "seeThrough";
     boxRow.dataset.setting = "boxKind";
     styleRow.dataset.setting = "buttonStyle";
+    scaleRow.dataset.setting = "interfaceScale";
     hintsRow.dataset.setting = "hints";
     commaRow.dataset.setting = "decimalComma";
     colorsRow.dataset.setting = "randomBodyColors";
@@ -309,6 +370,7 @@ export function createSettingsWindow(host: HTMLElement) {
     slider("Sharp edge angle", "sharpAngle", 5, 90, "Sharp edges selects connected edges whose faces meet at this angle or more."),
     boxRow,
     styleRow,
+    scaleRow,
     seeThrough,
     slider("See-through opacity", "seeThroughOpacity", 0, 60, "How visible the faces stay while see-through is on. 0 is fully clear; higher shows the surface more."),
     colorsRow,
