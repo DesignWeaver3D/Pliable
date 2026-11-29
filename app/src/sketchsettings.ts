@@ -8,6 +8,8 @@ export interface SettingsHooks {
   save(): void;
   /** Redraw the grid after a grid option changed. */
   rebuildGrid(): void;
+  /** Redraw the top strip after a tool-name option changed. */
+  refreshStrip(): void;
   /** The window was closed. */
   closed(): void;
 }
@@ -64,6 +66,20 @@ export function openSketchSettings(options: SketchOptions, hooks: SettingsHooks)
     options.lookAtNew = lookAtNew.checked;
     hooks.save();
   });
+  const nameToggle = (key: "drawNames" | "constraintNames", tip: string) => {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = options[key];
+    box.title = tip;
+    box.addEventListener("change", () => {
+      options[key] = box.checked;
+      hooks.save();
+      hooks.refreshStrip();
+    });
+    return box;
+  };
+  const drawNames = nameToggle("drawNames", "Show a short name under each drawing tool's icon in the top strip. The tools then wrap onto more rows and the constraint buttons move down. Off shows icons only (the tooltips stay)");
+  const constraintNames = nameToggle("constraintNames", "Show each constraint button's name beside its icon in the top strip. Off shows icons only (the tooltips stay)");
   const title = document.createElement("h3");
   title.textContent = "Sketch settings";
   const grid = document.createElement("div");
@@ -82,6 +98,9 @@ export function openSketchSettings(options: SketchOptions, hooks: SettingsHooks)
     row("Automatic constraints", auto),
     Object.assign(document.createElement("div"), { className: "group", textContent: "View" }),
     row("Square the view to a new sketch", lookAtNew),
+    Object.assign(document.createElement("div"), { className: "group", textContent: "Tool buttons" }),
+    row("Show drawing tool names", drawNames),
+    row("Show constraint tool names", constraintNames),
     done,
   );
   dialog.addEventListener("close", () => {

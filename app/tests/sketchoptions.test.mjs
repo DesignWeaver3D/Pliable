@@ -14,3 +14,17 @@ test("a saved automatic-constraints choice still wins", () => {
     delete globalThis.localStorage;
   }
 });
+
+test("tool names: drawing names are off and constraint names on by default, and saved choices win", () => {
+  const defaults = loadSketchOptions();
+  assert.equal(defaults.drawNames, false);
+  assert.equal(defaults.constraintNames, true);
+  globalThis.localStorage = { getItem: () => JSON.stringify({ drawNames: true, constraintNames: false }) };
+  try {
+    const saved = loadSketchOptions();
+    assert.equal(saved.drawNames, true);
+    assert.equal(saved.constraintNames, false);
+  } finally {
+    delete globalThis.localStorage;
+  }
+});

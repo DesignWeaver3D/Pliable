@@ -503,7 +503,7 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
   /** The sketch settings window (the gear in the sketch card): grid spacing and automatic constraints. Changes apply at once and are remembered on this computer. */
   openSettings() {
     if (this.settingsDialog?.open) return;
-    this.settingsDialog = openSketchSettings(this.options, { save: () => this.saveOptions(), rebuildGrid: () => buildGrid(this), closed: () => (this.settingsDialog = null) });
+    this.settingsDialog = openSketchSettings(this.options, { save: () => this.saveOptions(), rebuildGrid: () => buildGrid(this), refreshStrip: () => this.onToolChange?.(), closed: () => (this.settingsDialog = null) });
   }
 
   /** Run `then` once the dimensions have been drawn (the overlay redraws every frame). */

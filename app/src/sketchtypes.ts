@@ -29,6 +29,13 @@ export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: "polygon", label: "Polygon", hint: "Click the center, then a corner; the number of sides is set in the sketch card (3 to 64)" },
 ];
 
+/** The short name shown under a drawing tool's icon when "Show drawing tool names" is on (one or two short words). */
+export const SKETCH_SHORT_LABELS: Record<Tool, string> = {
+  select: "Select", line: "Line", rectangle: "Rect", rectcentre: "Ctr rect", circle: "Circle", circle3: "3-pt circle", arc: "Arc", arc3: "3-pt arc", arcrad: "Arc radius",
+  tancircle: "Tan circle", tanarc: "Tan arc 2", arctan: "Tan arc", slot: "Slot", point: "Point", ellipse: "Ellipse", ellarc: "Ell arc", spline: "Spline", trim: "Trim", split: "Split",
+  fillet: "Fillet", chamfer: "Chamfer", extend: "Extend", polygon: "Polygon", triangle: "Triangle", pentagon: "Pentagon", hexagon: "Hexagon", octagon: "Octagon",
+};
+
 export interface SketchHost {
   /** Show a message: `error` true is red (a real failure), "warn" is orange (something worth knowing), otherwise plain. */
   status(text: string, error?: boolean | "warn"): void;

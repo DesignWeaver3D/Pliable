@@ -8,7 +8,7 @@ import { constraintIcon, sketchIcon, toolIcon, uiIcon } from "./icons.ts";
 import { groupingFor, pickTools, SECOND_ROW, STRIP_LABELS, TOP_ROW } from "./stripgroups.ts";
 import { toolTooltip, type ToolInfo } from "./tools.ts";
 import type { Sel } from "./viewport.ts";
-import { SKETCH_TOOLS, type Tool as SketchTool } from "./sketchtypes.ts";
+import { SKETCH_SHORT_LABELS, SKETCH_TOOLS, type Tool as SketchTool } from "./sketchtypes.ts";
 
 export interface StripDeps {
   toolbar: HTMLElement;
@@ -17,6 +17,8 @@ export interface StripDeps {
   sketchTool(): SketchTool;
   chooseSketchTool(tool: SketchTool): void;
   sketchConstraints(): { label: string; enabled: boolean }[];
+  /** The sketch settings that choose whether the drawing and constraint buttons show their names. */
+  sketchNames(): { drawing: boolean; constraints: boolean };
   chooseConstraint(label: string): void;
   drawerHidden(): boolean;
   toggleDrawer(open?: boolean, usableOnly?: boolean): void;
@@ -56,10 +58,13 @@ export function createToolStrip(d: StripDeps) {
     const centre = Math.round(room.centre);
     const tool = d.sketchTool();
     const choices = stripChoices(d.sketchConstraints());
-    const key = `sketch|${tool}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
+    const names = d.sketchNames();
+    const key = `sketch|${names.drawing}${names.constraints}|${tool}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
     if (key === toolbarKey) return;
     toolbarKey = key;
     d.toolbar.classList.add("sketching");
+    d.toolbar.classList.toggle("drawnames", names.drawing); // names under the drawing icons: taller buttons, so the list wraps and the constraint row moves down
+    d.toolbar.classList.toggle("nocnames", !names.constraints);
     d.toolbar.style.maxWidth = `${available}px`;
     d.toolbar.style.width = `${available}px`; // the whole room, so a row fills before the next one starts
     d.toolbar.style.left = `${centre - Math.round(available / 2)}px`;
@@ -68,10 +73,10 @@ export function createToolStrip(d: StripDeps) {
         const button = document.createElement("button");
         const label = document.createElement("span");
         label.className = "label";
-        label.textContent = t.label;
+        label.textContent = names.drawing ? SKETCH_SHORT_LABELS[t.id] : t.label;
         button.append(sketchIcon(t.id), label);
         button.title = `${t.label}: ${t.hint}`;
-        button.className = t.id === tool ? "active" : "";
+        button.className = t.id === tool ? "draw active" : "draw";
         button.addEventListener("click", () => d.chooseSketchTool(t.id));
         return button;
       }),

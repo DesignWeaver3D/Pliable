@@ -405,6 +405,7 @@ let currentSketchTool: () => SketchTool = () => "select";
 let chooseSketchTool: (tool: SketchTool) => void = () => { };
 let sketchConstraints: () => { label: string; enabled: boolean }[] = () => [];
 let chooseConstraint: (label: string) => void = () => { };
+let sketchNames: () => { drawing: boolean; constraints: boolean } = () => ({ drawing: false, constraints: true });
 
 const { renderToolbar } = createToolStrip({
   toolbar,
@@ -412,6 +413,7 @@ const { renderToolbar } = createToolStrip({
   sketchTool: () => currentSketchTool(),
   chooseSketchTool: (tool) => chooseSketchTool(tool),
   sketchConstraints: () => sketchConstraints(),
+  sketchNames: () => sketchNames(),
   chooseConstraint: (label) => chooseConstraint(label),
   drawerHidden: () => !!drawer.hidden,
   toggleDrawer: (open, usableOnly) => toggleDrawer(open, usableOnly),
@@ -1039,6 +1041,7 @@ currentSketchTool = () => sketch.activeTool;
 chooseSketchTool = (tool) => sketch.selectTool(tool);
 sketchConstraints = () => sketch.constraintChoices();
 chooseConstraint = (label) => sketch.chooseConstraint(label);
+sketchNames = () => ({ drawing: sketch.options.drawNames, constraints: sketch.options.constraintNames });
 if (import.meta.env.DEV) (window as any).__pliableTest = createTestHook(viewport, sketch, app); // for the browser tests (uitests/); not in a release build
 sketch.onToolChange = () => {
   if (sketch.active) {

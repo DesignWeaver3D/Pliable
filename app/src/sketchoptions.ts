@@ -17,17 +17,23 @@ export interface SketchOptions {
   fade: "off" | "subtle" | "strong";
   /** none: tools add no constraints; snaps: only those a snap implies (horizontal, vertical, on a curve, tangent); shape: also the ones that keep a rectangle, polygon or slot its shape. */
   auto: "none" | "snaps" | "shape";
+  /** The drawing tool buttons of the top strip show a short name under their icon (the strip's tool list then wraps onto more rows). */
+  drawNames: boolean;
+  /** The constraint buttons of the top strip show their name beside the icon; off leaves icons only. */
+  constraintNames: boolean;
 }
 export const OPTIONS_KEY = "pliable.sketchOptions2";
 
 export function loadSketchOptions(): SketchOptions {
-  const options: SketchOptions = { grid: false, lookAtNew: true, snapGrid: false, major: 10, minor: 2, fade: "subtle", sides: 6, auto: "shape" };
+  const options: SketchOptions = { grid: false, lookAtNew: true, snapGrid: false, major: 10, minor: 2, fade: "subtle", sides: 6, auto: "shape", drawNames: false, constraintNames: true };
   try {
     const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "null");
     if (saved) {
       options.grid = saved.grid === true;
       options.lookAtNew = saved.lookAtNew !== false;
       options.snapGrid = saved.snapGrid === true;
+      options.drawNames = saved.drawNames === true;
+      options.constraintNames = saved.constraintNames !== false;
       if (Number.isFinite(saved.major) && saved.major > 0) options.major = saved.major;
       if (Number.isFinite(saved.minor) && saved.minor >= 0) options.minor = saved.minor;
       if (["none", "snaps", "shape"].includes(saved.auto)) options.auto = saved.auto;
