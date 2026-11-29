@@ -9,3 +9,10 @@ test("see-through opacity defaults to 12 percent and updates live", () => {
   assert.equal(settings.seeThroughOpacity, 30);
   assert.equal(calls, 0);
 });
+
+test("settings search has no See-through toggle row but keeps the opacity row", async () => {
+  const { SETTING_ENTRIES } = await import("../src/settings.ts");
+  const ids = SETTING_ENTRIES.map((e) => e.id);
+  assert.ok(!ids.includes("seeThrough"));
+  assert.ok(ids.includes("seeThroughOpacity"));
+});

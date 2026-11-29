@@ -120,7 +120,6 @@ export const SETTING_ENTRIES: { id: string; label: string; keywords: string[] }[
   { id: "decimalComma", label: "Comma as decimal", keywords: ["decimal", "separator", "point", "period", "european", "numbers", "typing", "locale"] },
   { id: "sharpAngle", label: "Sharp edge angle", keywords: ["crease", "select edges", "degrees"] },
   { id: "boxKind", label: "Box selects", keywords: ["marquee", "rubber band", "drag box", "edges", "faces", "vertices"] },
-  { id: "seeThrough", label: "See-through", keywords: ["transparent", "x ray", "hidden edges"] },
   { id: "seeThroughOpacity", label: "See-through opacity", keywords: ["transparency", "alpha", "faces"] },
   { id: "randomBodyColors", label: "Random body colors", keywords: ["colour", "color", "muted", "bodies", "solids", "names", "tint"] },
   { id: "glossyLook", label: "Glossy plastic look", keywords: ["material", "shiny", "gloss", "realistic", "reflection", "flat", "graphics", "slow"] },
@@ -145,8 +144,6 @@ export function settingValue(id: string): string {
       return `${settings.seeThroughOpacity} %`;
     case "decimalComma":
       return settings.decimalComma ? "comma" : "point";
-    case "seeThrough":
-      return settings.seeThrough ? "on" : "off";
     case "material":
       return getMaterial(settings.material)?.name ?? "";
     case "glossyLook":
@@ -203,15 +200,6 @@ export function createSettingsWindow(host: HTMLElement) {
     row.append(text, input);
     return row;
   };
-  const seeThrough = document.createElement("label");
-  seeThrough.title = "Draw the model translucent and pick edges and faces hidden behind it (key X)";
-  const check = document.createElement("input");
-  check.type = "checkbox";
-  check.checked = settings.seeThrough;
-  check.title = seeThrough.title;
-  check.onchange = () => updateSettings({ seeThrough: check.checked });
-  seeThrough.append(check, " See-through");
-  onSettingsChange(() => (check.checked = settings.seeThrough));
   const boxRow = document.createElement("label");
   boxRow.title = "What dragging a box selects. All takes faces, edges and vertices together; holding F, E or V while dragging restricts it to one kind.";
   const boxText = document.createElement("span");
@@ -338,7 +326,6 @@ export function createSettingsWindow(host: HTMLElement) {
     openKeys?.();
   };
   const build = () => {
-    seeThrough.dataset.setting = "seeThrough";
     boxRow.dataset.setting = "boxKind";
     styleRow.dataset.setting = "buttonStyle";
     scaleRow.dataset.setting = "interfaceScale";
@@ -348,7 +335,6 @@ export function createSettingsWindow(host: HTMLElement) {
     glossRow.dataset.setting = "glossyLook";
     matRow.dataset.setting = "material";
     keysButton.dataset.setting = "keys";
-    check.checked = settings.seeThrough;
     boxSelect.value = settings.boxKind;
     hintsCheck.checked = hintsBinding?.get() ?? true;
     return rows();
@@ -363,7 +349,6 @@ export function createSettingsWindow(host: HTMLElement) {
     boxRow,
     styleRow,
     scaleRow,
-    seeThrough,
     slider("See-through opacity", "seeThroughOpacity", 0, 60, "How visible the faces stay while see-through is on. 0 is fully clear; higher shows the surface more."),
     colorsRow,
     glossRow,
