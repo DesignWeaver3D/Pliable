@@ -28,6 +28,12 @@ export const TOOL_PARAM_HELP: Record<string, Record<string, { label: string; tit
     thread_pitch: { label: "Thread pitch (mm)", title: "The distance between turns, used when the thread size is Custom." },
     thread_hand: { label: "Thread hand", title: "Right-hand or left-hand thread." },
   },
+  move_body: {
+    sx: { label: "Scale X", title: "How many times larger along the world X axis (2 doubles it), about the body's center; the scale is applied first, then the turn, then the move." },
+    sy: { label: "Scale Y", title: "How many times larger along the world Y axis (2 doubles it)." },
+    sz: { label: "Scale Z", title: "How many times larger along the world Z axis (2 doubles it)." },
+    su: { label: "Scale all", title: "A factor for every direction at once, multiplied with the X, Y and Z factors (the cube on the center sets it)." },
+  },
   scale_body: {
     scaling: { label: "Scaling", title: "Uniform scales every direction by one factor; Non-uniform gives the X, Y and Z world axes a factor each." },
     factor: { label: "factor", title: "How many times larger (2 doubles the size). With Non-uniform scaling this is the X factor." },

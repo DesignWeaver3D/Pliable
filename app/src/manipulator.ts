@@ -1,16 +1,20 @@
 /** On-screen manipulators (gizmos): the handles a tool declares (docs/protocol.md, Handles), drawn over the model and
  *  dragged with the left button. One handle sets one parameter; the host receives the new value while dragging.
  *  The maths that does not need a camera is exported for tests (`node --test app/tests`). */
-import { bandLabel } from "./bandslider.ts";
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
 import { TypedFields } from "./typedentry.ts";
 import { projectOnSegment } from "./segmentmath.ts";
 import { mirrorEnd, segmentPx } from "./pushpullhit.ts";
-import { ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, isPushPullArrow, MOVE_ARM_PX, pickScore, grabFraction, handleColors, handleValue, typedShown, formatValue, ARC_RADIUS_PX, ARC_REST_OPACITY, COLOR_SNAPPED, snappedIndex, RING_VIEW_FRACTION, refitRing } from "./handlemath.ts";
+import { isPushPullArrow, pickScore, grabFraction, handleColors, handleValue, snappedIndex } from "./handlemath.ts";
+import { SCALE_REF_PX, ARM_PX, GRAB_PX, PUSH_PULL_ARM_RATIO, COLOR_SNAPPED, HOVER_SCALE, ACTIVE_SCALE } from "./gizmostyle.ts";
 import { piePoint } from "./piegizmo.ts";
+import { ScaleSelection, fitScaleCube, gripInfo, isScaleCube, pickedAxisCubes } from "./gizmoscale.ts";
+import { ARROW_LENGTHS, arrowLength, layOutArrow } from "./gizmoarrow.ts";
+import { screenPoint } from "./gizmoscreen.ts";
+import { placeAxisLine, refitRotationRing, writeLabel } from "./manipulatorframe.ts";
+import { styleArc } from "./gizmoarc.ts";
 import { arcDistance, buildHandle, drawPie, reaim, turnArc } from "./manipulatorbuild.ts";
-import { gridStart } from "./manipulatorgrid.ts";
 import { cancelHandle, finishHandle, handleDown, handleKey, handleMove, handleUp } from "./manipulatordrag.ts";
 export * from "./handlemath.ts"; // the maths moved to its own file; the tests and other modules still import it from here
 
@@ -49,6 +53,8 @@ export interface Active {
   /** The button was let go while a typed value held the handle. */
   released?: boolean;
   negative: boolean;
+  /** A turn arc with a span: the pointer's direction from the ring center at the press (in the ring's plane) and the value then; the drag follows the true angle from there. */
+  turn?: { start: THREE.Vector3; value0: number };
   /** A grid grip: where the pointer first met the plane of the steps. */
   p0?: THREE.Vector3;
   /** A grid grip's typed entry: columns, then rows (Tab switches); null while the mouse sets them. */
@@ -70,6 +76,11 @@ export class Manipulator {
 
   /** The color of the push/pull arrow at rest, when something else decides it (Flip turns it red, see pushpullarrows.ts); null: the handle's own color. */
   pushPullRest: number | null = null;
+  /** The scale cubes picked with Shift or Ctrl: a drag of one of them scales them all (see gizmoscale.ts). */
+  readonly scaleSelection = new ScaleSelection();
+  /** Whether the scale cubes are drawn (the parameters panel's button; kept in the settings). */
+  private scaleShown = true;
+  private lastHandles: HandleInfo[] = [];
   /** Set while a point is being picked: the handles and their labels are neither drawn nor grabbed (see Viewport.setGizmosHidden). */
   hidden = false;
 
@@ -96,10 +107,54 @@ export class Manipulator {
     const parent = dom.parentElement!;
     if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
     parent.append(this.layer);
+    if (typeof window !== "undefined") {
+      // Escape lets go of the picked scale cubes first (before the tool form sees it and closes).
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && this.escape()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      }, true);
+    }
+  }
+
+  /** Let go of the picked scale cubes (and the grip that scales two); false when none were picked or a handle is being dragged. */
+  escape(): boolean {
+    if (this.active || !this.scaleSelection.size) return false;
+    this.scaleSelection.clear();
+    this.syncScaleGrip();
+    return true;
+  }
+
+  /** Show the grip that scales two picked axis cubes together while exactly two are picked, and none otherwise. */
+  syncScaleGrip() {
+    const old = this.items.find((i) => i.info.together);
+    const picked = pickedAxisCubes(this.items.map((i) => i.declared ?? i.info), this.scaleSelection);
+    const pair = picked.length === 2 ? picked.map((c) => c.param) : null;
+    if (old && pair && old.info.together!.join() === pair.join()) return; // the same two cubes: the grip stays
+    if (old) {
+      this.removeItem(old);
+      if (this.hot === old) this.hot = null;
+    }
+    if (pair) this.items.push(buildHandle(this, gripInfo(picked[0], picked[1])));
+  }
+
+  private removeItem(item: Item) {
+    this.root.remove(item.group);
+    if (item.axis) this.root.remove(item.axis);
+    item.axis?.traverse(dispose);
+    item.group.traverse(dispose);
+    item.label.remove?.();
+    this.items = this.items.filter((i) => i !== item);
   }
 
   get dragging(): boolean {
     return this.active !== null;
+  }
+
+  /** The handle under the pointer, if any. */
+  get hotInfo(): HandleInfo | null {
+    return this.hot?.info ?? null;
   }
 
   /** The handle being dragged right now, if any. */
@@ -125,11 +180,22 @@ export class Manipulator {
   /** The handles now shown; a handle being dragged keeps its own position until the drag ends. */
   setHandles(handles: HandleInfo[]) {
     this.onStrip(handles.find((h) => h.strip)?.strip ?? null); // the band shading follows even while a handle is dragged
+    this.lastHandles = handles;
     if (this.active) return;
     this.clear(false);
-    for (const info of handles) {
+    const shown = handles.filter((h) => this.scaleShown || !isScaleCube(h));
+    this.scaleSelection.keepOnly(shown.filter(isScaleCube).map((h) => h.param));
+    for (const info of shown) {
       this.items.push(buildHandle(this, info));
     }
+    this.syncScaleGrip();
+  }
+
+  /** Show or hide the scale cubes (the other handles stay). */
+  setScaleShown(shown: boolean) {
+    if (shown === this.scaleShown) return;
+    this.scaleShown = shown;
+    this.setHandles(this.lastHandles);
   }
 
   clear(strip = true) {
@@ -157,90 +223,47 @@ export class Manipulator {
     this.layer.style.display = this.hidden ? "none" : "";
     const rect = this.dom.getBoundingClientRect();
     for (const item of this.items) {
-      if (item.declared?.ring && item.axis && item !== this.active?.item) {
-        // A rotation ring is a fixed share of the view's short side, whatever the zoom; the grip stays on it.
-        const [cx, cy, cz] = item.declared.ring;
-        const centre = new THREE.Vector3(cx, cy, cz);
-        const radius = item.declared.arc ? this.pixelSizeAt(centre) * ARC_RADIUS_PX : (this.pixelSizeAt(centre) * Math.min(rect.width, rect.height) * RING_VIEW_FRACTION) / 2;
-        if (radius > 0) {
-          const fit = refitRing(item.declared.ring, item.declared.anchor, item.declared.scale, radius);
-          item.info.ring = fit.ring as typeof item.info.ring;
-          item.info.anchor = fit.anchor as typeof item.info.anchor;
-          item.info.scale = fit.scale;
-          item.axis.scale.setScalar(radius / item.declared.ring[3]);
+      if (item.declared?.ring && item.axis && item !== this.active?.item) refitRotationRing(this, item, rect);
+      if (item.declared?.arc && item.axis) turnArc(this, item);
+      if (item.declared?.radial && item !== this.active?.item) {
+        const fit = fitScaleCube(item.declared as Required<Pick<HandleInfo, "anchor" | "direction" | "scale" | "radial">>, this.pixelSizeAt(new THREE.Vector3(...item.declared.radial!.slice(0, 3) as [number, number, number])));
+        item.info.anchor = fit.anchor;
+        item.info.scale = fit.scale;
+        if (isScaleCube(item.info) && !item.info.together && item !== this.active?.item) {
+          // The cubes of a pair move with its grip, so they stay in step with it.
+          const grip = this.active?.item.info;
+          const ratio = grip?.together?.includes(item.info.param) && grip.value ? handleValue(grip, this.active!.item.travel) / grip.value : 1;
+          item.travel = (ratio - 1) * this.pixelSizeAt(new THREE.Vector3(...item.declared.radial!.slice(0, 3) as [number, number, number])) * SCALE_REF_PX;
         }
       }
-      if (item.declared?.arc && item.axis) turnArc(this, item);
       if (item.baseDirection && this.active?.item.info.arc && this.active.item.info.param === item.info.turnedBy) reaim(this, item, this.active.item);
       const { info, group } = item;
       const pos = this.tipPoint(item);
       group.position.copy(pos);
       if (info.pie && item.axis) drawPie(this, item);
-      if (item.axis && info.axisFrom) {
-        const from = new THREE.Vector3(...info.axisFrom);
-        const line = item.axis.children[0] as THREE.Line;
-        line.geometry.setFromPoints([from, pos]);
-        item.axis.children[1].position.copy(from);
-        item.axis.children[1].scale.setScalar(info.arrowhead ? 0 : this.pixelSizeAt(from) * 4); // a dimension line has no dot at its start
-        if (info.extension) {
-          // Extension lines at both ends of a dimension line, each running by the vector `extension` (back in to the measured profile).
-          const out = new THREE.Vector3(...info.extension);
-          (item.axis.children[2] as THREE.LineSegments).geometry.setFromPoints([from, from.clone().add(out), pos, pos.clone().add(out)]);
-        }
-      }
+      if (item.axis && info.axisFrom) placeAxisLine(this, item, pos);
       const size = this.pixelSizeAt(pos) * ARM_PX;
       group.scale.setScalar(size);
-      if (info.kind === "move") {
-        const ratio = MOVE_ARM_PX / ARM_PX;
-        const dir = new THREE.Vector3(...info.direction);
-        item.arm.scale.setScalar(ratio);
-        item.tip.position.copy(dir).multiplyScalar(ratio - 0.21);
-      } else if (isPushPullArrow(info)) {
-        const dir = new THREE.Vector3(...info.direction);
-        item.arm.scale.setScalar(PUSH_PULL_ARM_RATIO);
-        item.tip.position.copy(dir).multiplyScalar(PUSH_PULL_ARM_RATIO - 0.21);
-      }
-      const hot = item === this.hot || item === this.active?.item;
+      const length = arrowLength(info);
+      if (length !== ARROW_LENGTHS.plain) layOutArrow(item.tip, item.arm, new THREE.Vector3(...info.direction), length); // the long arrows: move and push/pull
+      const hot = item === this.hot || item === this.active?.item || (isScaleCube(info) && !info.together && this.scaleSelection.has(info.param)); // the picked scale cubes stay lit
       const colors = handleColors(info);
       const color = hot ? colors.hot : isPushPullArrow(info) && this.pushPullRest !== null ? this.pushPullRest : colors.rest;
       (item.tip.material as THREE.MeshBasicMaterial).color.setHex(color);
       (item.arm.material as THREE.LineBasicMaterial).color.setHex(color);
       const snapped = info.arc ? snappedIndex(handleValue(info, item.travel), info.snaps) : -1;
       if (info.arc && item.axis) {
-        const arc = item.axis.children[0] as THREE.Line;
-        (arc.material as THREE.LineBasicMaterial).color.setHex(snapped >= 0 ? COLOR_SNAPPED : color);
-        (arc.material as THREE.LineBasicMaterial).opacity = hot ? 1 : ARC_REST_OPACITY;
+        styleArc(item.axis.children[0] as THREE.Line, snapped >= 0 ? COLOR_SNAPPED : color, hot);
       }
-      group.scale.multiplyScalar(item === this.active?.item ? 1.3 : hot ? 1.15 : 1); // hovered and dragged handles grow
-      const value = handleValue(info, item.travel);
-      const p = pos.clone().project(this.camera());
-      const behind = p.z > 1;
-      item.label.style.display = behind || (!hot && !info.pie && !info.badge && !info.arrowhead) ? "none" : "block"; // only the handle under the pointer or being dragged names itself (a pie angle and a count always show their value)
-      const middle = info.arrowhead && info.axisFrom ? new THREE.Vector3(...info.axisFrom).add(pos).multiplyScalar(0.5).project(this.camera()) : null;
-      const at = middle ?? (info.pie && info.ring ? p.clone().copy(piePoint(info, value / 2)).project(this.camera()) : p); // a pie's value sits on its arc
-      item.label.style.left = `${((at.x + 1) / 2) * rect.width}px`;
-      item.label.style.top = `${((1 - at.y) / 2) * rect.height}px`;
-      const unit = info.unit === "°" || !info.unit ? info.unit : " " + info.unit;
-      const typing = item === this.active?.item && this.active.typed !== null;
-      const symbol = info.symbol ?? "";
-      const band = info.rest != null && !typing; // the band length slider reads "Auto" at its Auto length
-      const shown = symbol + (typing ? `${typedShown(this.active!.typed ?? "", this.active!.negative)}|` : band ? bandLabel(value, info.rest!, formatValue) : formatValue(info.along ? item.travel : value * (info.factor || 1)));
-      const fields = item === this.active?.item ? this.active.fields : null;
-      const grid = info.plane && (item.grid || fields) ? { ...gridStart(this, info), ...item.grid } : null;
-      const gridText = grid ? (fields ? `${fields.shown(0, String(grid.columns))} × ${fields.shown(1, String(grid.rows))}` : `${grid.columns} × ${grid.rows}`) : "";
-      const snapText = snapped < 0 ? "" : info.snapNames?.[snapped] === "face" ? " - square to a face" : " - square to the global axes";
-      item.label.textContent = info.toggle ? info.label : grid ? `${info.label} ${gridText}` : info.pie ? `${shown}°` : info.badge ? `${info.label} ${shown}` : info.arrowhead ? `${shown}${unit}` : `${info.label} ${shown}${band && shown === "Auto" ? "" : unit}${snapText}`;
-      item.label.style.outline = typing || fields ? "1px solid #ffb347" : "";
-      item.label.style.fontWeight = hot ? "bold" : "normal";
+      group.scale.multiplyScalar(item === this.active?.item ? ACTIVE_SCALE : hot ? HOVER_SCALE : 1); // hovered and dragged handles grow
+      writeLabel(this, item, pos, hot, snapped, this.camera(), rect);
     }
   }
 
   // ---- Pointer ------------------------------------------------------------------------------------------------
 
   screen(p: THREE.Vector3): THREE.Vector2 {
-    const rect = this.dom.getBoundingClientRect();
-    const n = p.clone().project(this.camera());
-    return new THREE.Vector2(((n.x + 1) / 2) * rect.width + rect.left, ((1 - n.y) / 2) * rect.height + rect.top);
+    return screenPoint(p, this.camera(), this.dom);
   }
 
   tipPoint(item: Item): THREE.Vector3 {
@@ -266,8 +289,7 @@ export class Manipulator {
       }
       const tip = this.tipPoint(item);
       const dir = new THREE.Vector3(...item.info.direction);
-      const move = item.info.kind === "move";
-      const ratio = move ? MOVE_ARM_PX / ARM_PX : isPushPullArrow(item.info) ? PUSH_PULL_ARM_RATIO : 1;
+      const ratio = arrowLength(item.info);
       const reach = this.pixelSizeAt(tip) * ARM_PX * ratio;
       const end = item.info.toggle ? this.screen(tip) : this.screen(tip.clone().addScaledVector(dir, reach));
       // a is the tail (a move arrow's start, a pull handle's grab point) and b the head (a move arrow's tip, a pull handle's arm end).

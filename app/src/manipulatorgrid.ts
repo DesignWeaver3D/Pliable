@@ -4,11 +4,12 @@ import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
 import { gridCounts, gridShift, planePoint } from "./gridgrip.ts";
 import { TypedFields, typedCounts } from "./typedentry.ts";
+import { escapeAction } from "./gizmolabel.ts";
 import { cancelHandle, finishHandle } from "./manipulatordrag.ts";
 import type { Manipulator } from "./manipulator.ts";
 
 /** The part of the Manipulator this file uses. */
-export type HandleGridContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "screen" | "tipPoint">;
+export type HandleGridContext = Pick<Manipulator, "active" | "dom" | "hit" | "items" | "onDrag" | "pixelSizeAt" | "ray" | "scaleSelection" | "screen" | "syncScaleGrip" | "tipPoint">;
 
 /** The counts of a grid grip (its parameter and its first linked one) as the grip was computed. */
 export function gridStart(manip: HandleGridContext, info: HandleInfo): { columns: number; rows: number } {
@@ -47,7 +48,7 @@ export function gridKey(manip: HandleGridContext, a: Active, e: { key: string })
     return true;
   }
   if (e.key === "Escape") {
-    if (a.fields && !a.released) {
+    if (escapeAction(!!a.fields, !!a.released) === "mouse") {
       a.fields = null; // button still held: back to dragging
       a.typed = null;
       return true;

@@ -26,10 +26,12 @@ export interface Settings {
   displayDecimals: number;
   /** Type decimals with a comma (12,5) instead of a point (see numberformat.ts). */
   decimalComma: boolean;
+  /** Draw the scale cubes of the Move/Rotate/Scale gizmo (the button in its parameters panel; scaling is little used in engineering work). */
+  showScaleCubes: boolean;
 }
 
 const KEY = "pliable.settings";
-const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false };
+const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true };
 
 export const settings: Settings = { ...DEFAULTS };
 const listeners: Array<() => void> = [];

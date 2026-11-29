@@ -4,7 +4,7 @@ import { hintItems, loadPrefs, nextTip, savePrefs, stickyTip } from "../src/hint
 import { keyNames } from "../src/platform.ts";
 
 const none = { ctrl: false, alt: false, shift: false };
-const key = (id) => ({ "display.seeThrough": "X", "display.hide": "H", "view.lookAtFace": "V" })[id] ?? "";
+const key = (id) => ({ "display.seeThrough": "X", "display.hide": "H", "view.lookAtFace": "Shift+F" })[id] ?? "";
 const idle = { dragging: false, sketch: false, hasSelection: false };
 
 

@@ -16,7 +16,7 @@ test("default keymap is sound: parseable, valid, no duplicate chords", () => {
 });
 
 test("a duplicate binding is reported", () => {
-  const bad = { "view.top": ["P"], "view.projection": ["P"] };
+  const bad = { "view.top": ["Shift+O"], "view.projection": ["Shift+O"] };
   assert.ok(checkKeymap(KEY_COMMANDS, bad).some((p) => p.includes("bound to both")));
 });
 
@@ -27,8 +27,8 @@ test("view digits match the physical key, with or without shift", () => {
 });
 
 test("letters match the printed character", () => {
-  assert.equal(ran(ev("p")), "view.projection");
-  assert.equal(ran(ev("P", { shiftKey: false })), "view.projection");
+  assert.equal(ran(ev("O", { shiftKey: true })), "view.projection");
+  assert.equal(ran(ev("F", { shiftKey: true })), "view.lookAtFace");
   assert.equal(ran(ev("h")), "display.hide");
   assert.equal(ran(ev("H", { shiftKey: true })), "display.isolate");
   assert.equal(ran(ev("h", { altKey: true })), "display.showAll");
@@ -52,7 +52,7 @@ test("text fields, composing input and an unfocused page swallow everything", ()
 
 test("bare keys need an engaged viewport, modified keys do not", () => {
   const off = { ...live, engaged: false };
-  assert.equal(why(ev("p"), off), "disengaged");
+  assert.equal(why(ev("x"), off), "disengaged");
   assert.equal(why(ev("h"), off), "disengaged");
   assert.equal(ran(ev("z", { ctrlKey: true }), off), "history.undo");
   assert.equal(ran(ev("h", { altKey: true }), off), "display.showAll");
@@ -65,7 +65,7 @@ test("value entry owns the keyboard, including undo", () => {
 });
 
 test("held keys fire once, except where repeat is allowed", () => {
-  assert.equal(why(ev("p", { repeat: true }), live), "repeat");
+  assert.equal(why(ev("x", { repeat: true }), live), "repeat");
   assert.equal(ran(ev("z", { ctrlKey: true, repeat: true })), "history.undo");
 });
 
@@ -75,8 +75,12 @@ test("sketch mode swaps undo and hide for the sketch's own keys and keeps view k
   assert.equal(ran(ev("z", { ctrlKey: true })), "history.undo");
   assert.equal(ran(ev("h"), sketching), "sketch.horizontal"); // hide body is not available in a sketch, so H applies a constraint there
   assert.equal(ran(ev("c"), sketching), "sketch.coincident");
-  assert.equal(ran(ev("p"), sketching), "view.projection"); // P and V stay with the view keys until the owner decides
-  assert.equal(ran(ev("v"), sketching), "view.lookAtFace");
+  assert.equal(ran(ev("p"), sketching), "sketch.parallel");
+  assert.equal(ran(ev("v"), sketching), "sketch.vertical");
+  assert.equal(ran(ev("P", { shiftKey: true }), sketching), "sketch.perpendicular");
+  assert.equal(ran(ev("l"), sketching), "sketch.tool.line");
+  assert.equal(ran(ev("a"), sketching), "sketch.tool.arc");
+  assert.equal(ran(ev("p")), null);
   assert.equal(ran(ev("c")), null); // the constraint keys are for sketches only
   assert.equal(ran(ev("1"), sketching), "view.front");
   assert.equal(ran(ev("Delete", { code: "Delete" }), sketching), "sketch.delete");
@@ -110,7 +114,7 @@ test("sketch keys are fixed and may share Ctrl+Z with the app undo", () => {
 
 test("the single-key switch turns off bare keys only", () => {
   const km = new Keymap(KEY_COMMANDS, { version: 1, singleKeys: false, bindings: {} });
-  assert.equal(why(ev("p"), live, km), "off");
+  assert.equal(why(ev("x"), live, km), "off");
   assert.equal(ran(ev("z", { ctrlKey: true }), live, km), "history.undo");
 });
 
@@ -156,7 +160,7 @@ test("model and setting commands cannot take a bare key; view and arm commands c
 
 test("a conflicting assignment names the owner", () => {
   const top = KEY_COMMANDS.find((c) => c.id === "view.top");
-  const result = validateBinding(top, "P", new Keymap().all());
+  const result = validateBinding(top, "Shift+O", new Keymap().all());
   assert.equal(result.ok, false);
   assert.equal(result.conflict, "view.projection");
 });
@@ -165,9 +169,9 @@ test("user rebinding takes effect and the old key stops working", () => {
   const km = new Keymap();
   km.assign("view.projection", ["O"]);
   assert.equal(ran(ev("o"), live, km), "view.projection");
-  assert.equal(ran(ev("p"), live, km), null);
+  assert.equal(ran(ev("O", { shiftKey: true }), live, km), null);
   km.reset("view.projection");
-  assert.equal(ran(ev("p"), live, km), "view.projection");
+  assert.equal(ran(ev("O", { shiftKey: true }), live, km), "view.projection");
 });
 
 test("saved keymaps drop invalid or conflicting entries", () => {

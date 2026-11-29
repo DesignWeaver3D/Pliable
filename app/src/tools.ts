@@ -44,8 +44,8 @@ export interface HandleInfo {
   max: number | null;
   /** A yes/no marker (0 or 1): clicking flips the value instead of dragging. */
   toggle: boolean;
-  /** How it is drawn: a plain arrow, a move arrow in its axis color, a square resize grip, or a click marker. */
-  kind?: "arrow" | "move" | "resize" | "toggle";
+  /** How it is drawn: a plain arrow, a move arrow in its axis color, a square resize grip, a scale cube in its axis color, or a click marker. */
+  kind?: "arrow" | "move" | "resize" | "scale" | "toggle";
   unit: string;
   /** An axis handle: the other end of the line drawn from here (a hole's opening), or null. */
   axisFrom?: [number, number, number] | null;
@@ -64,6 +64,12 @@ export interface HandleInfo {
   snaps?: number[];
   /** A rotation handle drawn as a short arc about the thing it turns (like the push/pull direction arcs) instead of a whole ring with a grip. */
   arc?: boolean;
+  /** A turn arc of this many degrees (0 or missing: the usual 120) that is dragged by the pointer's true angle about `axis` (see gizmorotate.ts), not along its tangent line. */
+  span?: number;
+  /** A scale cube: the point (x, y, z) it is scaled about and the pixels it sits from that point along `direction` (0: on the point, the uniform cube). See gizmoscale.ts. */
+  /** The grip that scales two picked cubes together (made by the view, never by the core): the parameters of those cubes; dragging it scales them by the same ratio. */
+  together?: string[];
+  radial?: [number, number, number, number] | null;
   /** A rotation handle drawn as a pie slice about its axis (see piegizmo.ts), and a number shown over its anchor that the wheel and typing change (no grip). */
   pie?: boolean;
   badge?: boolean;

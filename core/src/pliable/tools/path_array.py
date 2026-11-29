@@ -14,6 +14,7 @@ class PathArray(Tool):
     with it. On a closed path the copies are spread round it without doubling up at the start."""
 
     id = "path_array"
+    interaction = "others"  # fuses the copies into every open body; "this" fuses only into the body they come from (shared/bodies.py)
     label = "Array along path"
     description = "Needs an edge selected, or a kept sketch chosen with Shift-click on its curve (it does not show in the tool strip otherwise). Places copies of a body at equal distances along connected edges. Select the edges that form the path, plus any face of the body to copy (none copies the whole model), or the round walls of holes or bosses to copy just those features; the count includes the original."
     accepts = Accepts(faces=(0, None), edges=(1, None))

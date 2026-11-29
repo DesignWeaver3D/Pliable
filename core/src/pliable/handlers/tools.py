@@ -18,6 +18,18 @@ from ..topology import Topology
 from .common import _ms, RequestError
 
 
+def copy_namer(topology, result):
+    """The `names` function of a run that made copies (OpResult.copies): a copy is named like Duplicate names it, after the body it copies."""
+    named = [(solid, f"{topology.bodies.bodies[index].name} copy"[:80]) for solid, index in result.copies]
+    materials = [(solid, topology.bodies.bodies[index].material) for solid, index in result.copies]
+
+    def namer(solid):
+        return next((name for copy, name in named if copy.IsSame(solid)), None)
+
+    namer.material = lambda solid: next((material for copy, material in materials if copy.IsSame(solid)), None)  # the copy keeps the material, as Duplicate does (bodies.carry)
+    return namer
+
+
 class ToolHandlers:
     """Session methods that run a tool, edit a primitive or a dimension, and report recipe changes."""
 
@@ -110,7 +122,8 @@ class ToolHandlers:
         timings = {"opMs": _ms(start)}
         body_kind, ordered = tool.body_kind, tool.keeps_body_order
         change = self._recipe_change(tool, topology, selection, request.get("params") or {}, result)
-        target = document.commit(result.shape, body_kind, ordered, change=change) if commit else document.preview(result.shape, body_kind, ordered, change=change)
+        names = copy_namer(topology, result) if result.copies else None  # a Copy run: the new bodies are named like Duplicate names them
+        target = document.commit(result.shape, body_kind, ordered, names=names, change=change) if commit else document.preview(result.shape, body_kind, ordered, change=change, names=names)
         target.merged = result.merged
         if was_merged:
             carry_memo(topology, target)
@@ -125,6 +138,9 @@ class ToolHandlers:
         vertices = [i for v in result.tracked_vertices if (i := target.vertex_id(v)) is not None]
         kept = {b.id for b in target.bodies.bodies}
         selection = Selection(faces=faces, edges=edges, vertices=vertices, bodies=[b for b in request_selection.bodies if b in kept])
+        if result.copies:  # the copies are what is selected afterwards
+            before = {b.id for b in topology.bodies.bodies}
+            selection = Selection(bodies=[b.id for b in target.bodies.bodies if b.id not in before])
         handles = [] if commit else tool.handle_list(topology, request_selection, request.get("params") or {})
         extra = {}
         interact = interaction.report(tool, topology, request_selection)

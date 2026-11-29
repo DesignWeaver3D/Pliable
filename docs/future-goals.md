@@ -51,6 +51,15 @@ Suggested order:
 
 Left out on purpose: Semgrep, Bandit and Gosec (overlap with CodeQL), Gitleaks and TruffleHog (GitHub secret scanning covers it), OSV-Scanner and Trivy (Dependabot alerts cover the same advisories; no container is shipped), SBOMs and commit signing (more useful for larger projects).
 
+## Defeature chip for a whole hole or boss (added 2026-11-27)
+
+Owner (2026-11-27): "Sounds like both options could be supported cleanly." Removing a whole hole or boss lives in the Hole Editor and Boss Editor (row "Boss Editor with Remove" in `progress.md`), and Defeature stays literal. Later, once the shared finder and the editors exist, Defeature could offer a chip, off by default, "Whole hole" or "Whole boss", shown only when the selected faces belong to a detected feature larger than the selection; it would highlight the extra faces before applying, like the related-face chips, and call the same finder as the editors (never a second copy). The finder cannot tell two separate coaxial pockets from a real counterbore in a model with no history, so the highlight and the off default are the safeguard. Build it only if the editor route proves too slow.
+
+## Gizmo and modifier follow-ups (added 2026-11-27)
+
+- Bare Alt taps versus a native menu bar (issue #20, owner comment 2026-11-27): the Alt toggles of Push/Pull New body, sketch construction and Move/Rotate/Scale Copy could open the menu on Windows and Linux once a native menu bar exists; test a plain Alt tap in the shell before the menu ships, and check that the toggles can be remapped (`behavior.md` line 48).
+- One Boolean list for every tool that touches other bodies (No, Add, Subtract) in place of today's per-tool Add or Subtract modes and the scope choice ("Overlapping bodies"): a design step that touches every volume tool; the scope question (own body only versus every overlapping body) must be answered first.
+
 ## Ideas (not built; the owner picks what becomes a row)
 
 Ideas from the local research notes in `docs/research/` (untracked), written in our own words, by behavior only. Nothing here is approved or scheduled. Questions they raise go to [author-guidance.md](author-guidance.md) only if a choice is needed.
@@ -86,18 +95,17 @@ The relationship chips (which rules carry related faces along) are built. The re
 
 A prioritised list from the workflow comparison. Sizes: S under half a session, M about one, L several.
 
-1. Status line names the armed or default tool and its target ("Drag: push/pull this face"). S. Check: the hint line and first-use tips exist.
-2. Mode options declared as data and shown as chips on a tool (add, cut or new body; both sides; keep the tool; tangent chain). M. Not built as a general mechanism.
-3. Named slots for tools with several picks (target and tool, profile and axis, profile and path, neutral and target faces) instead of selection order. M. Not built.
-4. An always-visible number field with the current value, Tab between fields, replacing the "0 means unchanged" workaround in the resize forms. M. Not built.
-5. A hotkey field in each tool declaration and one key table, plus a repeat-last-command key beside Edit last. S to M. Check: the key table exists (`keys.ts`); repeat-last was not found.
-6. A boolean choice built into the tools that make volume (extrude, revolve, sweep, loft, push/pull). M. Not built.
-7. A failure cue on the model: highlight the faces or edges the kernel names when an operation fails, beside the red status. M. Not built.
-8. Axis lock keys (X, Y, Z) and free direction for move and array tools. L. Shares work with the planned one push/pull path and array gizmos rows in progress.md.
-9. Up To and Full Pull: push or pull until a chosen face or plane. M. Not built (no code found).
-10. Fillets: tangent chain on by default and a warning when a large radius is applied before a small one. S to M. Not built.
-11. Edit a pattern from one of its members (count, spacing). Needs a light pattern record; see "Stored recipes and arrays". Long term.
-12. Modifier bundles on drag (Shift, Alt, Ctrl variations) once chips exist. S. This is the same topic as the mouse-modifier shortcuts in the planned one push/pull path row.
+- Status line names the armed or default tool and its target ("Drag: push/pull this face"). S. Check: the hint line and first-use tips exist.
+- Mode options declared as data and shown as chips on a tool (add, cut or new body; both sides; keep the tool; tangent chain). M. Not built as a general mechanism.
+- Named slots for tools with several picks (target and tool, profile and axis, profile and path, neutral and target faces) instead of selection order. M. Not built.
+- An always-visible number field with the current value, Tab between fields, replacing the "0 means unchanged" workaround in the resize forms. M. Not built.
+- A hotkey field in each tool declaration and one key table, plus a repeat-last-command key beside Edit last. S to M. Check: the key table exists (`keys.ts`); repeat-last was not found.
+- A boolean choice built into the tools that make volume (extrude, revolve, sweep, loft, push/pull). M. Not built.
+- A failure cue on the model: highlight the faces or edges the kernel names when an operation fails, beside the red status. M. Not built.
+- Axis lock keys (X, Y, Z) and free direction for move and array tools. L. Shares work with the planned one push/pull path and array gizmos rows in progress.md.
+- Fillets: tangent chain on by default and a warning when a large radius is applied before a small one. S to M. Not built.
+- Edit a pattern from one of its members (count, spacing). Needs a light pattern record; see "Stored recipes and arrays". Long term.
+- Modifier bundles on drag (Shift, Alt, Ctrl variations) once chips exist. S. This is the same topic as the mouse-modifier shortcuts in the planned one push/pull path row.
 
 ### Drawing and direct-edit ideas
 
@@ -113,7 +121,6 @@ A prioritised list from the workflow comparison. Sizes: S under half a session, 
 
 Most of the sketch parity list is built (conflict naming, free-point colouring, collinear, lock, point to line distance, reference dimensions, edit selection, slot, three-point arcs and circles, check sketch, kept sketches). What the notes list that is not built or is parked:
 
-- **Sketch on the view plane** ("sketch on screen": a plane square to the camera). Cheap, needs no model geometry. Not built.
 - **Plane tangent to a surface, plane square to a curve.** Parked; edge-normal planes are done.
 - **A second solver** for full ellipse and spline shape constraints. The notes recommend keeping the current solver and giving ellipses and splines endpoint constraints only; evaluate the other solver on a test set before any switch. Parked.
 - **Control-point splines with weights and knots, hyperbola and parabola arcs.** Parked.

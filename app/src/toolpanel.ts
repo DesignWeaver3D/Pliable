@@ -17,6 +17,7 @@ import { axisPointPick, edgeAxisPicks } from "./toolformaxis.ts";
 import { planePicks } from "./toolformplane.ts";
 import { framePicks } from "./toolformframe.ts";
 import { scaleChoice } from "./toolformscale.ts";
+import { scaleCubes } from "./toolformmove.ts";
 
 /** A parameter value: a number, or for `per_edge` parameters one [start, end] radius pair per selected edge. */
 export type ParamValue = number | number[][];
@@ -26,7 +27,7 @@ export interface ToolPanelHost {
   selectedEdges?(): number[];
   tools(): ToolInfo[];
   usable(tool: ToolInfo): boolean;
-  /** A tool chosen in the list whose selection does not fit yet: the host makes it wait for one and returns true (the form then does not open). */
+  /** A tool chosen in the list whose selection does not fit yet: the host makes it wait for one, shows its parameters itself and returns true. */
   waitFor?(tool: ToolInfo): boolean;
   /** Run the tool with these values without committing (live preview). */
   preview(tool: ToolInfo, values: Record<string, ParamValue>, editBody?: number): Promise<void>;
@@ -60,6 +61,12 @@ export interface ToolPanelHost {
   anchors?(tool: ToolInfo, values: Record<string, ParamValue>): Promise<AnchorInfo[]>;
   /** Called before another tool's form replaces the open one: may ask what to do with it (an unapplied array). */
   settleOpenForm?(): Promise<void>;
+  /** Where the move arrows of the shown gizmo start (the body's center plus the move now), or null when no gizmo is shown. */
+  gizmoCenter?(): number[] | null;
+  /** Whether the open tool's selection can be scaled (not edges, not a sketch): Move/Rotate/Scale hides its scale fields and button when it cannot. */
+  scaleAvailable?(): boolean;
+  /** Whether the open tool's selection is whole bodies, so its Original or Copy choice shows (see applyto.ts). */
+  applyToAvailable?(): boolean;
   /** The open form changed (opened or closed). */
   changed?(): void;
   /** For a form opened as a card (openForm's `card`): the header drawn in place of the plain title, or null for none. */
@@ -81,6 +88,7 @@ export class ToolPanel {
   private editBody: number | undefined; // set while an existing primitive body is being edited (its id)
   private timer = 0;
   private inputs: Record<string, HTMLInputElement | HTMLSelectElement> = {};
+  private selectionListeners: (() => void)[] = []; // what the open form wants to know when the selection changes
   private rowOf: Record<string, HTMLElement> = {}; // the row of each field, so a card can hide those a switch makes unneeded
   /** Where the picked base point is now (the move arrows are drawn there); null until a base is picked. */
   private baseNow: (() => Vec3 | null) | null = null;
@@ -123,7 +131,7 @@ export class ToolPanel {
           button.classList.toggle("nofit", !this.host.usable(tool)); // only dimmed: every tool can be chosen, a misfit one waits for its selection
           button.title = toolTooltip(tool);
           button.addEventListener("click", () => void (this.host.settleOpenForm?.() ?? Promise.resolve()).then(() => {
-            if (this.host.waitFor?.(tool)) this.close(); // the open form (if any) is dropped; the tool starts when the selection fits
+            if (this.host.waitFor?.(tool)) return; // the host dropped the open form and shows the waiting tool's parameters; the tool starts when the selection fits
             else if (!this.host.startOwn?.(tool)) this.openForm(tool, {}, "drawer");
           }));
           this.listButtons.set(tool.id, button);
@@ -150,6 +158,25 @@ export class ToolPanel {
 
   get isOpen(): boolean {
     return this.open !== null;
+  }
+
+  /** Set the open form's Apply to choice from outside (Alt-drag on the gizmo): true is Copy. */
+  setApplyTo(copy: boolean) {
+    const input = this.inputs.copy;
+    if (!this.open || !input || (input.value === "1") === copy) return;
+    input.value = copy ? "1" : "0";
+    input.dispatchEvent(new Event("change")); // the buttons of the row light accordingly
+    this.schedulePreview(0); // the preview shows the copy or the original at once
+  }
+
+  /** The open form's Apply to choice (true: Copy). */
+  get applyToCopy(): boolean {
+    return this.inputs.copy?.value === "1";
+  }
+
+  /** The selection changed while a form is open: the parts of the form that follow it refresh (typed values stay). */
+  selectionChanged() {
+    if (this.open) for (const fn of this.selectionListeners) fn();
   }
 
   /** The open form is a card that opened by itself on a selection (not a tool the user started). */
@@ -201,9 +228,11 @@ export class ToolPanel {
     title.textContent = editBody === undefined ? tool.label : `Edit ${tool.label.replace(/^Add /, "").toLowerCase()}`;
     const pairInputs: Record<string, HTMLInputElement[][]> = {};
     const rowOf: Record<string, HTMLElement> = {};
+    this.selectionListeners = [];
     const buttons = document.createElement("div");
     const parts: FormParts = {
       tool, host: this.host, initial, card, inputs, pairInputs, rowOf, title, buttons, baseNow: null,
+      onSelection: (fn) => this.selectionListeners.push(fn),
       isOpen: () => this.open === tool,
       anyOpen: () => this.open !== null,
       preview: (delay) => this.schedulePreview(delay),
@@ -240,6 +269,7 @@ export class ToolPanel {
     planePicks(parts);
     framePicks(parts);
     scaleChoice(parts);
+    scaleCubes(parts);
     this.baseNow = parts.baseNow;
     this.formEl.hidden = false;
     this.inputs = inputs;

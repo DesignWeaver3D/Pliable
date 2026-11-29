@@ -5,23 +5,24 @@
  * `icons.html` (dev server) is the contact sheet for reviewing all of them at 16 and 24 px.
  */
 
-type Base = "face" | "edge" | "hole" | "body" | "none";
+type Base = "face" | "edge" | "hole" | "body" | "quad" | "none";
 
 const BASES: Record<Base, string> = {
   face: '<path d="M3 15l5-7h13l-5 7z" fill="currentColor" fill-opacity=".22"/>',
   edge: '<path d="M4 17L18 6"/><circle cx="4" cy="17" r="1.7" fill="currentColor"/><circle cx="18" cy="6" r="1.7" fill="currentColor"/>',
   hole: '<path d="M3 15l5-7h13l-5 7z" fill="currentColor" fill-opacity=".22"/><ellipse cx="12" cy="11.5" rx="3.3" ry="1.7" fill="currentColor" fill-opacity=".6"/>',
   body: '<path d="M10 3l7 3.5v8.5l-7 3.5-7-3.5V6.5z"/><path d="M10 10l7-3.5M10 10L3 6.5M10 10v8.5"/>',
+  quad: '<path d="M11.5 3v17M3 11.5h17"/><path d="M8.5 6l3-3 3 3M8.5 17l3 3 3-3M5.5 8.5l-3 3 3 3M17.5 8.5l3 3-3 3"/>',
   none: "",
 };
 
 /** Marks sit in the lower right quarter (x 12-23, y 12-23) so they stay readable on top of any base. */
 const MARKS: Record<string, string> = {
-  up: '<path d="M18 22v-9M14.5 16.5L18 13l3.5 3.5"/>',
+  up: '<path d="M12 11.5V3M8.5 6.5L12 3l3.5 3.5"/>', // from the middle of the face (the parallelogram's center), straight out
   plus: '<path d="M18 13v9M13.5 17.5h9"/>',
   minus: '<path d="M13.5 17.5h9"/>',
   move: '<path d="M17.5 12.5v10M12.5 17.5h10M15.5 14.5l2-2 2 2M15.5 20.5l2 2 2-2M14.5 15.5l-2 2 2 2M20.5 15.5l2 2-2 2"/>',
-  rotate: '<path d="M13 18a4.8 4.8 0 1 0 2-4"/><path d="M15.7 11.8v3h-3"/>',
+  rotate: '<path d="M17.7 5.8A8 8 0 1 0 20 11.5"/><path d="M17.5 14l2.5-2.5 2.5 2.5"/>', // a circle that passes through the face
   scale: '<path d="M13 22v-6M13 22h6M13 22l9-9M17 13h5v5"/>',
   round: '<path d="M13 22v-4a6 6 0 0 1 6-6h3"/>',
   chamfer: '<path d="M13 22v-5l5-5h4"/>',
@@ -41,6 +42,7 @@ const MARKS: Record<string, string> = {
   cone: '<path d="M13.5 13l4.5 6 4.5-6"/>',
   slot: '<rect x="13" y="15" width="10" height="6" rx="3"/>',
   loft: '<path d="M13 13h9M13 22h9M13 13v9M22 13v9" stroke-dasharray="2 1.4"/>',
+  sweep_s: '<path d="M12 11.5C8 9.5 16 8 12 6.5V2.5M9 5.5l3-3 3 3"/>', // an S-shaped arrow out of the face's center
   sweep: '<path d="M13 22c0-6 4-8 9-8"/><path d="M19.5 11.5L22 14l-2.5 2.5"/>',
   join: '<path d="M13 13h5v9h-5zM18 13h5v9h-5z"/>',
   offset: '<rect x="12.5" y="12.5" width="10" height="10"/><rect x="15" y="15" width="5" height="5"/>',
@@ -61,6 +63,7 @@ const spec = (base: Base, mark?: keyof typeof MARKS): Spec => ({ base, mark });
 
 const SOLIDS = {
   add_box: '<path d="M11 3l8 4v10l-8 4-8-4V7z" fill="currentColor" fill-opacity=".16"/><path d="M11 11l8-4M11 11L3 7M11 11v10"/>',
+  add_modes: '<path d="M12 3L3.5 17 12 21l8.5-4z" fill="currentColor" fill-opacity=".16"/><path d="M12 3v18"/>',
   add_cylinder: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12a7 3 0 0 0 14 0V6" fill="currentColor" fill-opacity=".16"/>',
   add_sphere: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".16"/><ellipse cx="12" cy="12" rx="8.5" ry="3"/>',
   add_cone: '<path d="M12 3l7.5 15a7.5 3 0 0 1-15 0z" fill="currentColor" fill-opacity=".16"/>',
@@ -83,6 +86,7 @@ export const TOOL_ICONS: Record<string, Spec> = {
   chamfer_two_distances: spec("edge", "chamfer2"),
   chamfer_distance_angle: spec("edge", "chamfer"),
   hole_editor: spec("hole", "minus"),
+  boss_editor: spec("face", "plus"),
   add_slot: spec("hole", "slot"),
   add_boss: spec("face", "plus"),
   edit_void: spec("hole", "scale"),
@@ -90,13 +94,14 @@ export const TOOL_ICONS: Record<string, Spec> = {
   move_hole: spec("hole", "move"),
   center_between: spec("hole", "equal"),
   fill_hole: spec("hole", "dot"),
+  array_modes: spec("body", "array"),
   linear_array: spec("body", "array"),
   circular_array: spec("body", "ring"),
   concentric_array: spec("body", "ring"),
   path_array: spec("body", "sweep"),
   revolve_face: spec("face", "rotate"),
   loft_faces: spec("face", "loft"),
-  sweep_face: spec("face", "sweep"),
+  sweep_face: spec("face", "sweep_s"),
   helical_sweep: spec("face", "sweep"),
   body_boolean: spec("none", "boolean"),
   shell: spec("body", "shell"),
@@ -107,7 +112,7 @@ export const TOOL_ICONS: Record<string, Spec> = {
   extrude_edge: spec("edge", "extrude_edge"),
   offset_body: spec("body", "offset"),
   cut_plane: spec("body", "cut"),
-  move_body: spec("body", "move"),
+  move_body: spec("quad"), // the four-way arrow alone: Move/Rotate/Scale
   scale_body: spec("body", "scale"),
 };
 
@@ -150,6 +155,8 @@ export const UI_ICONS: Record<string, string> = {
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l6 6"/>',
   sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M10 4.5v15"/><path d="M5.5 4.5H10v15H5.5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z" fill="currentColor" fill-opacity=".35" stroke="none"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  applyOriginal: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  applyCopy: '<rect x="4.5" y="4.5" width="10.5" height="10.5" rx="1.5"/><rect x="9" y="9" width="10.5" height="10.5" rx="1.5" fill="currentColor" fill-opacity=".25"/>',
   gear: '<path d="M9.84 4.92 L10.50 2.52 L13.50 2.52 L14.16 4.92 L15.47 5.47 L17.64 4.23 L19.77 6.36 L18.53 8.53 L19.08 9.84 L21.48 10.50 L21.48 13.50 L19.08 14.16 L18.53 15.47 L19.77 17.64 L17.64 19.77 L15.47 18.53 L14.16 19.08 L13.50 21.48 L10.50 21.48 L9.84 19.08 L8.53 18.53 L6.36 19.77 L4.23 17.64 L5.47 15.47 L4.92 14.16 L2.52 13.50 L2.52 10.50 L4.92 9.84 L5.47 8.53 L4.23 6.36 L6.36 4.23 L8.53 5.47 Z" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2"/>',
   more: '<circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',

@@ -18,3 +18,8 @@ test("a Hole Editor card with changes follows the empty-click rule; an unchanged
   assert.equal(closesUnchangedCard(false, false), false); // an ordinary tool form is never closed here
   assert.equal(clickAway([]), "apply");
 });
+
+test("a Ctrl+click that deselects the last item is a click on an item, so it does not apply the tool", () => {
+  assert.equal(clickAway([], true), "ignore");
+  assert.equal(clickAway([], false), "apply");
+});

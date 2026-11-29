@@ -2,6 +2,7 @@
  *  angle, on a ring of the real radius. The handle's anchor is the grip at the angle the handle was computed for (`value`), so the source is that point turned back. */
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
+import { angleAboutAxis } from "./gizmorotate.ts";
 
 type PieInfo = Pick<HandleInfo, "ring" | "axis" | "anchor" | "value">;
 
@@ -31,15 +32,7 @@ export function pieTangent(info: PieInfo, degrees: number): THREE.Vector3 {
 /** The angle (degrees, the nearest turn to `previous`) at which a ray from the camera meets the slice's ring plane, or null when the ray runs along that plane. */
 export function pieAngleAt(info: PieInfo, origin: THREE.Vector3, direction: THREE.Vector3, previous: number): number | null {
   const { centre, axis, start } = frame(info);
-  const denom = axis.dot(direction);
-  if (Math.abs(denom) < 1e-4) return null;
-  const t = axis.dot(centre.clone().sub(origin)) / denom;
-  const hit = origin.clone().addScaledVector(direction, t).sub(centre);
-  const sin = axis.dot(start.clone().cross(hit));
-  const cos = start.dot(hit);
-  let degrees = (Math.atan2(sin, cos) * 180) / Math.PI;
-  degrees += 360 * Math.round((previous - degrees) / 360);
-  return degrees;
+  return angleAboutAxis(centre, axis, start, origin, direction, previous);
 }
 
 /** The lines of the slice at `degrees`: the arc from the source and the two short lines from the ring toward the axis (the source's and the last copy's). */

@@ -130,10 +130,15 @@ export class KeptSketches {
     return [...this.curves].map(([id, c]) => ({ id, object: c.lines }));
   }
 
+  /** The drawn copies that preview a moved copy of a sketch (removed with the next preview). */
+  private ghosts: THREE.Object3D[] = [];
+
   /** Show a sketch moved to `plane` (null puts it back) without changing anything stored: its drawn curves and regions are carried along. */
-  previewPlane(id: number, plane: M.PlaneData | null) {
+  previewPlane(id: number, plane: M.PlaneData | null, copy = false) {
     const drawn = this.curves.get(id);
     const data = this.cache.get(id)?.data;
+    for (const g of this.ghosts) g.parent?.remove(g);
+    this.ghosts = [];
     if (!drawn || !data) return;
     const basis = (p: M.PlaneData) => {
       const f = M.frame(p);
@@ -142,8 +147,16 @@ export class KeptSketches {
     const carry = plane ? basis(plane).multiply(basis(data.plane).invert()) : new THREE.Matrix4();
     for (const o of [drawn.lines, ...drawn.fills]) {
       o.matrixAutoUpdate = false;
-      o.matrix.copy(carry);
+      o.matrix.copy(copy ? new THREE.Matrix4() : carry); // a copy leaves the original where it is
       o.matrixWorldNeedsUpdate = true;
+      if (copy && plane) {
+        const ghost = o.clone(); // the copy's preview: the same drawing, carried to the moved plane
+        ghost.matrixAutoUpdate = false;
+        ghost.matrix.copy(carry);
+        ghost.matrixWorldNeedsUpdate = true;
+        o.parent?.add(ghost);
+        this.ghosts.push(ghost);
+      }
     }
   }
 

@@ -13,11 +13,19 @@ import { featuresOf, FEATURES_TOOL, hiddenFields, resolveEnds } from "./holefeat
 /** A new hole starts at this diameter (the form's own 0 means "leave the size" for an existing hole). */
 const NEW_HOLE_DIAMETER = 6;
 
+export interface HoleReply {
+  kind: string;
+  count?: number;
+  pick?: HolePick;
+  /** What the core found, in words. */
+  detected?: string;
+}
+
 export interface HoleEditorDeps {
   toolPanel(): ToolPanel;
   tools(): ToolInfo[];
   /** The core's answer for the selection: what the Hole Editor makes of it. */
-  classify(sels: Sel[]): Promise<{ kind: string; count?: number; pick?: HolePick }>;
+  classify(sels: Sel[]): Promise<HoleReply>;
   selection(): Sel[];
   /** A tool the user armed, or a sketch open: no card then. */
   busy(): boolean;
@@ -27,6 +35,7 @@ export function createHoleEditor(d: HoleEditorDeps) {
   let sections: HoleSection[] = [];
   let kind: HoleKind | null = null;
   let view: HoleEditorView | null = null; // the header now shown (its picture is redrawn as features are switched)
+  let detected = ""; // what the core found in the selection, shown on the Remove and Boss sections
 
   function openSection(section: HoleSection) {
     const tool = d.tools().find((t) => t.id === section.tool);
@@ -34,9 +43,11 @@ export function createHoleEditor(d: HoleEditorDeps) {
   }
 
   /** Open the sections the core's answer calls for; false when the answer is not a hole or a flat face for one. Only `explicit` (the user chose Hole Editor) opens a new hole. */
-  function show(reply: { kind: string; count?: number; pick?: HolePick }, sels: Sel[], explicit: boolean): boolean {
+  function show(reply: HoleReply, sels: Sel[], explicit: boolean, want: "hole" | "boss" | "any" = "any"): boolean {
     if (reply.kind === "hole" && sels.length !== 1) return false; // one hole picked by several faces: the tools take one pick
-    if (reply.kind !== "hole" && reply.kind !== "holes" && !(explicit && reply.kind === "new")) return false;
+    if (reply.kind !== "hole" && reply.kind !== "holes" && reply.kind !== "boss" && !(explicit && reply.kind === "new")) return false;
+    if (want === "boss" ? reply.kind !== "boss" : want === "hole" && reply.kind === "boss") return false; // the Hole Editor entry takes holes, the Boss Editor entry bosses
+    detected = reply.detected ?? "";
     sections = sectionsFor(reply.kind as HoleKind, reply.count ?? 1, reply.pick);
     kind = reply.kind as HoleKind;
     if (!sections.length) return false;
@@ -52,7 +63,7 @@ export function createHoleEditor(d: HoleEditorDeps) {
     async maybeOpen(sels: Sel[]) {
       if (!sels.length || d.busy() || d.toolPanel().isOpen) return;
       if (sels.some((s) => s.kind === "edge")) return;
-      let reply: { kind: string; count?: number; pick?: HolePick };
+      let reply: HoleReply;
       try {
         reply = await d.classify(sels);
       } catch {
@@ -62,15 +73,21 @@ export function createHoleEditor(d: HoleEditorDeps) {
       show(reply, sels, false);
     },
     /** The user chose Hole Editor: edit the selected hole(s) or start a new hole on the selected flat face. Returns why not, or null. */
-    async start(sels: Sel[]): Promise<string | null> {
-      let reply: { kind: string; count?: number; pick?: HolePick };
+    async start(sels: Sel[], want: "hole" | "boss" = "hole"): Promise<string | null> {
+      let reply: HoleReply;
       try {
         reply = await d.classify(sels);
       } catch (e) {
         return (e as Error).message;
       }
       if (d.selection() !== sels) return null; // the selection moved on while the core answered
-      return show(reply, sels, true) ? null : "Hole Editor: select a flat face for a new hole, or a hole to edit it";
+      if (show(reply, sels, true, want)) return null;
+      return want === "boss" ? "Boss Editor: select the round wall of a boss to edit it" : "Hole Editor: select a flat face for a new hole, or a hole to edit it";
+    },
+    /** The editor button the open form belongs to ("hole_editor" or "boss_editor"), or null when the form is not one of the editor's sections. */
+    shownEditor(openToolId: string): string | null {
+      if (!d.toolPanel().isCard || !sections.some((s) => s.tool === openToolId)) return null;
+      return kind === "boss" ? "boss_editor" : "hole_editor";
     },
     /** The header drawn above the fields of a tool opened as a card (null for a tool that has no section). */
     header(tool: ToolInfo): HTMLElement | null {
@@ -85,6 +102,8 @@ export function createHoleEditor(d: HoleEditorDeps) {
         fill: (values) => d.toolPanel().setValues(values),
         focus: (param) => d.toolPanel().focusField(param),
         threadNames: threadSizeNames(d.tools()),
+        title: kind === "boss" ? "Boss Editor" : "Hole Editor",
+        detected,
       });
       return view.element;
     },

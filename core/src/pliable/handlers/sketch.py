@@ -269,6 +269,14 @@ class SketchHandlers:
             raise RequestError(f"Malformed sketch move: {e!r}") from e
         if not request.get("commit"):
             return {"sketch_id": sketch_id, "plane": plane, "handles": sketchmove.handles_for(entry["sketch"], values)}
+        if values.get("copy", 0.0) >= 0.5:
+            # Apply to Copy: the original stays; a duplicate (made as sketch_duplicate makes it) takes the move and sits right after it.
+            new_id = document.new_sketch_id()
+            twin = {"id": new_id, "name": f"{entry['name']} copy"[:80], "rev": 1, "sketch": {**copy.deepcopy(entry["sketch"]), "plane": plane}}
+            entries.insert(entries.index(entry) + 1, twin)
+            target = document.set_sketches(entries)
+            self._autosave()
+            return self._mesh_reply(target, {}, preview=False, sketchId=new_id)
         entry["sketch"] = {**entry["sketch"], "plane": plane}
         entry["rev"] += 1
         target = document.set_sketches(entries)

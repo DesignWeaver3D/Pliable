@@ -3,9 +3,9 @@
 import { constraintTip } from "./sketchconstrainthelp.ts";
 import { stripChoices } from "./sketchconstraintgroups.ts";
 import { chooseAtCursor } from "./sketchmenu.ts";
-import { fitStripCount, stripRoom } from "./stripfit.ts";
+import { stripRoom } from "./stripfit.ts";
 import { constraintIcon, sketchIcon, toolIcon, uiIcon } from "./icons.ts";
-import { TOOL_GROUPS } from "./layout.ts";
+import { groupingFor, pickTools, SECOND_ROW, STRIP_LABELS, TOP_ROW } from "./stripgroups.ts";
 import { toolTooltip, type ToolInfo } from "./tools.ts";
 import type { Sel } from "./viewport.ts";
 import { SKETCH_TOOLS, type Tool as SketchTool } from "./sketchtypes.ts";
@@ -21,16 +21,18 @@ export interface StripDeps {
   drawerHidden(): boolean;
   toggleDrawer(open?: boolean, usableOnly?: boolean): void;
   selection(): Sel[];
+  /** Every tool that has a button. */
+  allTools(): ToolInfo[];
+  /** The tools that fit the selection (the others are dimmed). */
   usableTools(): ToolInfo[];
-  dragToolFor(sels: Sel[]): ToolInfo | null;
+  /** A strip button was pressed: the tool starts, or waits for the selection it needs (the drawer's rule). */
+  startTool(tool: ToolInfo): void;
+  /** The id of the button whose tool's parameters are shown in the panel (or that is armed), if any. */
+  activeToolId(): string | undefined;
   helperSignature(): string;
   selectionHelpers(): HTMLButtonElement[];
   renderChips(): void;
-  armTool(tool: ToolInfo): void;
 }
-
-/** Strip order: the tool a drag runs first, then the tool groups' order. */
-const GROUP_ORDER = TOOL_GROUPS.flatMap((g) => g.tools);
 
 /** Room for the context strip: from the edge of the bodies list to the nav cube group. */
 function stripWidthAvailable(d: StripDeps): { width: number; centre: number } {
@@ -101,6 +103,20 @@ export function createToolStrip(d: StripDeps) {
     );
   }
 
+  /** One tool button; a tool the selection does not fit is dimmed but can still be chosen (it waits for its selection). */
+  function toolButton(tool: ToolInfo, usable: ReadonlySet<string>, active: string | undefined): HTMLButtonElement {
+    const button = document.createElement("button");
+    const name = document.createElement("span");
+    name.className = "tlabel";
+    name.textContent = STRIP_LABELS[tool.id] ?? tool.label;
+    button.append(toolIcon(tool.id, tool.label), name);
+    button.title = toolTooltip(tool);
+    button.className = tool.id === active ? "active" : "";
+    button.classList.toggle("nofit", !usable.has(tool.id));
+    button.addEventListener("click", () => d.startTool(tool));
+    return button;
+  }
+
   function renderToolbar() {
     if (d.sketchOpen()) {
       renderSketchStrip(); // a sketch is open
@@ -108,55 +124,36 @@ export function createToolStrip(d: StripDeps) {
     }
     d.toolbar.classList.remove("sketching");
     d.renderChips();
-    const usable = d.usableTools();
-    const active = d.dragToolFor(d.selection())?.id;
+    const usable = new Set(d.usableTools().map((t) => t.id));
+    const active = d.activeToolId();
+    const grouping = groupingFor(d.selection());
     const helperKey = d.helperSignature();
     const room = stripWidthAvailable(d);
     const available = Math.round(room.width);
     const centre = Math.round(room.centre);
-    const key = `${usable.map((t) => t.id).join(",")}|${active}|${d.selection().length}|${helperKey}|${available}|${centre}`;
+    const key = `${[...usable].join(",")}|${active}|${grouping}|${d.selection().length}|${helperKey}|${available}|${centre}`;
     if (key === toolbarKey) return; // unchanged: keep the buttons (avoids flicker as the core's replies arrive)
     toolbarKey = key;
     d.toolbar.style.maxWidth = `${available}px`;
     d.toolbar.style.width = `${available}px`; // the whole room, so a row fills before the next one starts
     d.toolbar.style.left = `${centre - Math.round(available / 2)}px`;
-    const helpers = d.selectionHelpers();
-    if (usable.length === 0 && helpers.length === 0) {
-      const hint = document.createElement("span");
-      hint.className = "none";
-      hint.textContent = d.selection().length ? "No tools for this selection" : "Select a face or edge (/ searches commands)";
-      const browse = document.createElement("button");
-      browse.append(uiIcon("more"), "... More");
-      browse.className = "more";
-      browse.title = "Open the tool drawer (T)";
-      browse.addEventListener("click", () => d.toggleDrawer(true));
-      d.toolbar.replaceChildren(hint, browse);
-      return;
-    }
-    const rank = (t: ToolInfo) => (t.id === active ? -1 : GROUP_ORDER.includes(t.id) ? GROUP_ORDER.indexOf(t.id) : GROUP_ORDER.length);
-    const ordered = [...usable].sort((a, b) => rank(a) - rank(b));
+    const all = d.allTools();
+    const top = pickTools(TOP_ROW, all).map((t) => toolButton(t, usable, active));
+    const second = pickTools(SECOND_ROW[grouping], all).map((t) => toolButton(t, usable, active));
     const more = document.createElement("button");
     more.className = "more";
     more.title = "Open the tool drawer, showing the tools that work now (T)";
     more.addEventListener("click", () => d.toggleDrawer(true, true));
-    const buttons = ordered.map((tool) => {
-      const button = document.createElement("button");
-      button.append(toolIcon(tool.id, tool.label), tool.label);
-      button.title = toolTooltip(tool);
-      button.className = tool.id === active ? "active" : "";
-      button.addEventListener("click", () => d.armTool(tool));
-      return button;
-    });
-    // Measure pass: lay everything out, read the widths, then keep what fits in two rows. "... More" shows only when some tools do not.
-    more.replaceChildren(uiIcon("more"), "... More");
-    d.toolbar.replaceChildren(...buttons, ...helpers, more);
-    const style = getComputedStyle(d.toolbar);
-    const gap = parseFloat(style.columnGap) || 6;
-    const chrome = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2;
-    const width = (b: HTMLElement) => b.getBoundingClientRect().width;
-    const count = fitStripCount({ tools: buttons.map(width), helpers: helpers.map(width), more: width(more), gap, chrome }, available);
-    for (const b of buttons.slice(count)) b.remove();
-    if (count >= ordered.length) more.remove();
+    more.append(uiIcon("more"), "... More");
+    // The first row is the same for every selection; the second row is the grouping for the kind of selection, then its helper buttons.
+    d.toolbar.replaceChildren(...top, Object.assign(document.createElement("div"), { className: "rowbreak" }), ...second, ...d.selectionHelpers(), more);
+    // When the first row is wider than the room (drawer open, narrow window) its buttons show icons only, so it stays one row and nothing moves.
+    const box = d.toolbar.getBoundingClientRect();
+    const rects = top.map((b) => b.getBoundingClientRect());
+    const room1 = box.width - 2 * (rects[0] ? rects[0].left - box.left : 0); // the strip's own padding, read from where the first button sits
+    const used = rects.length ? rects[rects.length - 1].right - rects[0].left : 0; // only meaningful while the row has not wrapped: a wrapped row reads wider than the room
+    const wrapped = rects.some((r) => r.top > rects[0].top + 1);
+    if (wrapped || used > room1) for (const b of top) b.classList.add("compact");
   }
 
 

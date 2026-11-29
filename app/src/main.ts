@@ -3,6 +3,8 @@ import { installTimingLog } from "./devtimingpage.ts";
 import { leavePromptDisabled } from "./leaveprompt.ts";
 import * as THREE from "three";
 import { moveHandlesAt } from "./placepick.ts";
+import { applyToVisible } from "./applyto.ts";
+import { AltCopyToggle, altCopyApplies } from "./altcopy.ts";
 import { bodyCentres, movedBodies } from "./slide.ts";
 import { PointPicker, ReferenceView } from "./reference.ts";
 import { installAlphaUi, showDiagnostics, showLaunchNotice, showMessage } from "./alpha.ts";
@@ -22,6 +24,7 @@ import { DimensionEditor } from "./dimedit.ts";
 import { KeptSketches } from "./keptsketches.ts";
 import { acceptsWithRail } from "./sketchrail.ts";
 import { SKETCH_CONSTRAINT_KEYS } from "./sketchkeys.ts";
+import { SKETCH_TOOL_KEYS, nextToolForKey } from "./sketchtoolkeys.ts";
 import { deleteAction, isTyping, type RowRef } from "./listdelete.ts";
 import { IS_MAC } from "./platform.ts";
 import { resolvePick } from "./pulldir.ts";
@@ -59,9 +62,10 @@ import { SidePanel } from "./sidepanel.ts";
 import { createModelView } from "./modelview.ts";
 import { createItemDrag } from "./itemdrag.ts";
 import { createPushPullCard } from "./pushpullwire.ts";
-import { createHoleEditor } from "./holeeditorcard.ts";
+import { createHoleEditor, type HoleReply } from "./holeeditorcard.ts";
 import { HOLE_EDITOR_ID, holeEditorTool } from "./holeeditortool.ts";
-import { HOLE_EDITOR_HELPERS } from "./layout.ts";
+import { BOSS_EDITOR_ID, bossEditorTool } from "./bosseditortool.ts";
+import { withoutHelpers } from "./layout.ts";
 import { modeGroupOf, modeGroupTools, modeHeader, MODE_MEMBERS } from "./modetools.ts";
 import { keyNames } from "./platform.ts";
 import { createTestHook } from "./testhook.ts";
@@ -147,6 +151,8 @@ const syncSeeThrough = () => {
   seeThroughButton.setAttribute("aria-pressed", String(settings.seeThrough));
   seeThroughButton.title = `See-through ${settings.seeThrough ? "on" : "off"} (${keys.keymap.hint("display.seeThrough") || "X"}): faces transparent, hidden edges and faces can be picked`;
 };
+viewport.manipulator.setScaleShown(settings.showScaleCubes);
+onSettingsChange(() => viewport.manipulator.setScaleShown(settings.showScaleCubes)); // the panel button of Move/Rotate/Scale
 onSettingsChange(syncSeeThrough); // first call after the key router exists, below
 const axesButton = $("axes");
 axesButton.prepend(uiIcon("axes"));
@@ -189,6 +195,7 @@ const chips = $("chips");
 // The hint line and the tip stand above the chips instead of on top of them.
 new ResizeObserver(() => document.documentElement.style.setProperty("--chips-h", `${chips.offsetHeight}px`)).observe(chips);
 function renderChips() {
+  toolPanel.selectionChanged();
   chipsRender({
     chips, viewport, tool: chipTool, changed: () => {
       renderToolbar();
@@ -207,7 +214,7 @@ function renderChips() {
 
 /** The tools with a button (the Hole Editor's helper tools are run by its card only). */
 function listedTools(): ToolInfo[] {
-  return tools.filter((t) => !HOLE_EDITOR_HELPERS.has(t.id) && !MODE_MEMBERS.has(t.id));
+  return withoutHelpers(tools).filter((t) => !MODE_MEMBERS.has(t.id));
 }
 
 /** The core's refined list holds the tool (a combined tool counts when any of its modes is in it). */
@@ -238,6 +245,21 @@ function waitForSelection(tool: ToolInfo): boolean {
   return true;
 }
 
+/** A tool chosen whose selection does not fit: it waits (see waitForSelection) and the panel already shows its parameters, with nothing previewed.
+ *  The form is a card nothing was changed in, so choosing the selection closes it and the waiting tool then starts as usual. Tools that have no form of their own (the editors, the drag tools but Push/Pull) show only the status line. */
+function waitWithPanel(tool: ToolInfo): boolean {
+  if (!waitForSelection(tool)) return false;
+  toolPanel.close(); // the open form (if any) is dropped
+  if (tool.id !== "push_pull") pushPullCard.close();
+  if (tool.id === "push_pull") pushPullCard.open();
+  else if (tool.id !== HOLE_EDITOR_ID && tool.id !== BOSS_EDITOR_ID) {
+    const group = modeGroupOf(tool.id);
+    const shown = group?.id === tool.id ? tools.find((t) => t.id === (lastMode.get(group.id) ?? group.modes[0].tool)) : tool;
+    if (shown && dragParam(shown) === null) toolPanel.openForm(shown, {}, "drawer", undefined, true);
+  }
+  return true;
+}
+
 /** The kept sketch Move/Rotate would move: the sketch whose row was picked, or whose region was picked in the view. */
 function movableSketch(): number | null {
   if (app.pickedRow?.list === "sketch") return app.pickedRow.id;
@@ -254,6 +276,8 @@ function setChosenSketch(id: number | null) {
 }
 /** The kept sketch the open Move/Rotate form is moving (its plane moves, see sketchmove.py); null for a body move. */
 let sketchMove: number | null = null;
+/** "Alt: copy on" or "Alt: copy off", kept on the status line while the tool stays open (altcopy.ts). */
+let altCopyNote = "";
 
 /** Open Move/Rotate for a sketch: the region pick that led here is taken out of the model first, then the same arrows and rings move the sketch. */
 async function openSketchMove(tool: ToolInfo, id: number, surface: Surface) {
@@ -271,7 +295,7 @@ async function runSketchMovePreview(values: Record<string, ParamValue>) {
   try {
     const reply = await core.request<{ plane: PlaneData; handles: HandleInfo[] }>("sketch_move", { sketch_id: id, params: values });
     if (!toolPanel.isOpen || seq !== formPreviewSeq || sketchMove !== id) return; // closed or a newer preview was asked for
-    keptSketches.previewPlane(id, reply.plane);
+    keptSketches.previewPlane(id, reply.plane, (values.copy as number) >= 0.5); // Apply to Copy previews the copy and leaves the original
     viewport.manipulator.setHandles(moveHandlesAt(reply.handles, toolPanel.basePosition()));
     status.classList.remove("error");
   } catch (e) {
@@ -287,10 +311,21 @@ function dragToolFor(sels: Sel[]): ToolInfo | null {
   return candidates.find((t) => t.id === armedTool) ?? candidates[0] ?? null;
 }
 
-/** The hole or cut tool whose axis handles show for a selected hole face or rim (or the wall of a square or slot cut) (none while a drag tool is armed). */
+/** The strip button that lights: the tool whose parameters the panel shows (the Hole Editor's sections count for its button, a combined tool's mode for its group), else the armed tool. */
+function activeStripToolId(): string | undefined {
+  if (toolPanel.isOpen) {
+    const id = toolPanel.openToolId!;
+    const editor = holeEditor.shownEditor(id);
+    return editor ?? modeGroupOf(id)?.id ?? id;
+  }
+  if (pushPullCard.isOpen) return "push_pull";
+  return armedTool ?? undefined;
+}
+
+/** The hole, boss or cut tool whose axis handles show for a selected hole face or rim, boss wall (or the wall of a square or slot cut) (none while a drag tool is armed). */
 function holeHandleTool(sels: Sel[]): ToolInfo | null {
   if (armedTool !== null || sels.length !== 1) return null;
-  const id = app.refined?.includes("edit_hole") ? "edit_hole" : app.refined?.includes("edit_void") ? "edit_void" : null; // a round hole, else a square or slot cut
+  const id = app.refined?.includes("edit_hole") ? "edit_hole" : app.refined?.includes("edit_boss") ? "edit_boss" : app.refined?.includes("edit_void") ? "edit_void" : null; // a round hole or boss, else a square or slot cut
   return id ? (tools.find((t) => t.id === id) ?? null) : null;
 }
 let selectionHandleTool: ToolInfo | null = null; // the tool the handles now shown on the selection belong to
@@ -381,12 +416,16 @@ const { renderToolbar } = createToolStrip({
   drawerHidden: () => !!drawer.hidden,
   toggleDrawer: (open, usableOnly) => toggleDrawer(open, usableOnly),
   selection: () => app.currentSels,
+  allTools: () => listedTools(),
   usableTools: () => usableTools(),
-  dragToolFor: (sels) => dragToolFor(sels),
+  startTool: (tool) => {
+    if (fitsSelection(tool)) return armTool(tool, "strip");
+    void settleOpenArray().then(() => { waitWithPanel(tool); }); // dimmed: waits for its selection, as in the drawer
+  },
+  activeToolId: () => activeStripToolId(),
   helperSignature: () => helperSignature(),
   selectionHelpers: () => selectionHelpers(),
   renderChips: () => renderChips(),
-  armTool: (tool) => armTool(tool, "strip"),
 });
 
 // The docked parameters panel on the right (see sidepanel.ts); the strip's room depends on it like on the drawer.
@@ -426,8 +465,18 @@ async function editPrimitive(id: number) {
   status.textContent = `Editing ${body.name}: change the values or drag its handles, then Apply (Esc cancels)`;
 }
 
+/** Combined tools whose modes all take the same selection (the edge handling of Fillet/Chamfer does not apply). */
+const ARRAY_LIKE: ReadonlySet<string> = new Set(["array_modes", "add_modes"]);
+
 /** A mode button of a combined tool was pressed: open that mode's tool on the edges. The chamfers measured on a face reopen on the face beside the first edge (twodistances.ts). */
 function chooseMode(member: ToolInfo) {
+  if (ARRAY_LIKE.has(modeGroupOf(member.id)?.id ?? "")) { // the arrays and primitives: the same selection, another mode's form (the preview of the old mode is dropped)
+    lastMode.set(modeGroupOf(member.id)!.id, member.id);
+    toolPanel.close();
+    armedTool = null;
+    if (!waitForSelection(member)) toolPanel.openForm(member, {}, "drawer");
+    return;
+  }
   const needsFace = /^chamfer_|^round_face$/.test(member.id);
   if (!needsFace) lastMode.set(modeGroupOf(member.id)!.id, member.id); // these modes need a face beside the edge: the entry itself starts on the edges alone
   let edges = app.currentSels.filter((s) => s.kind === "edge");
@@ -470,9 +519,9 @@ function armTool(tool: ToolInfo, surface: Surface) {
     void settleOpenArray().then(() => armTool(tool, surface));
     return;
   }
-  if (tool.id === HOLE_EDITOR_ID) {
+  if (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID) {
     usage.record(tool.id, "start", surface);
-    void holeEditor.start(app.currentSels).then((why) => {
+    void holeEditor.start(app.currentSels, tool.id === BOSS_EDITOR_ID ? "boss" : "hole").then((why) => {
       status.classList.toggle("error", why !== null);
       if (why !== null) status.textContent = why;
     });
@@ -482,6 +531,7 @@ function armTool(tool: ToolInfo, surface: Surface) {
   if (group?.id === tool.id) { // a combined tool opens the mode used last (the first at first)
     const facesOnly = group.id === "fillet_modes" && app.currentSels.length > 0 && app.currentSels.every((s) => s.kind === "face"); // faces alone round their edges
     const member = tools.find((t) => t.id === (facesOnly ? "round_face" : (lastMode.get(group.id) ?? group.modes[0].tool)));
+    if (member && ARRAY_LIKE.has(group.id) && waitForSelection(member)) return; // Path waits for its edge
     if (member) toolPanel.openForm(member, {}, surface);
     return;
   }
@@ -627,6 +677,7 @@ const pushPullCard = createPushPullCard({
   viewport, el: $("ppcard"), selection: () => app.currentSels, armedTool: () => armedTool,
   pickFace: () => pickItemInView("face", "Up to face: click the face to pull up to"),
   interactionDefault: () => tools.find((t) => t.id === "push_pull")?.interaction ?? null,
+  changed: () => renderToolbar(), // the strip lights the button of the card now shown
 });
 const itemDrag = createItemDrag({
   viewport, core, status, latency, dimLabel: $("dim"), measurePanel, dimensionOverlay,
@@ -785,7 +836,7 @@ const keys = new KeyRouter({
     "display.seeThrough": () => viewport.toggleSeeThrough(),
     "ui.shortcuts": () => keys.openSettings(),
     "view.lookAtFace": () => {
-      if (app.currentSels.length === 1 && app.currentSels[0].kind === "face" && !viewport.alignToFace(app.currentSels[0].id)) status.textContent = "Look at face: could not find a view direction for this face";
+      if (app.currentSels.length === 1 && app.currentSels[0].kind === "face" && !viewport.alignToFace(app.currentSels[0].id)) status.textContent = "Align view to face: could not find a view direction for this face";
     },
     measure: () => {
       const why = viewport.toggleMeasureKey();
@@ -799,6 +850,7 @@ const keys = new KeyRouter({
     "history.undo": () => void history("undo"),
     "history.redo": () => void history("redo"),
     "sketch.smartDimension": () => sketch.chooseConstraint("Dimension"),
+    ...Object.fromEntries(SKETCH_TOOL_KEYS.map((k) => [k.id, () => sketch.selectTool(nextToolForKey(k, sketch.activeTool))])),
     ...Object.fromEntries(SKETCH_CONSTRAINT_KEYS.map((k) => [k.id, () => sketch.chooseConstraint(k.constraint)])),
     ...Object.fromEntries(["sketch.undo", "sketch.redo", "sketch.cancel", "sketch.finish", "sketch.delete"].map((id) => [id, (e: KeyboardEvent) => sketch.onKey(e)])),
   },
@@ -895,7 +947,7 @@ function commands(): Command[] {
     nofit: !usable.has(tool.id),
     run: () => {
       if (fitsSelection(tool)) return armTool(tool, "search");
-      void settleOpenArray().then(() => { if (waitForSelection(tool)) toolPanel.close(); }); // same wait as the drawer: the open form is dropped
+      void settleOpenArray().then(() => { waitWithPanel(tool); }); // same wait as the drawer
     },
   }));
   const demos: Command[] = [...select.options].filter((option) => option.value).map((option) => ({
@@ -1233,7 +1285,7 @@ async function runPreview(tool: ToolInfo, values: Record<string, ParamValue>, ed
     ((window as any).__perf ??= []).push({ sinceEvent: t0 - lastDragEvent, roundTrip: t1 - t0, show: performance.now() - t1, timings: mesh.header.timings, tris: mesh.indices.length / 3 });
     viewport.manipulator.setHandles(moveHandlesAt(mesh.header.handles ?? [], toolPanel.basePosition()));
     status.classList.remove("error");
-    status.textContent = mesh.header.notice ?? `${tool.label}: preview`; // the notice (what the result changed) is worth more than the plain label
+    status.textContent = (mesh.header.notice ?? `${tool.label}: preview`) + (altCopyNote ? ` | ${altCopyNote}` : ""); // the notice (what the result changed) is worth more than the plain label; the Alt copy state stays on the line
   } catch (e) {
     if (seq !== formPreviewSeq) return;
     status.textContent = (e as Error).message;
@@ -1269,7 +1321,7 @@ function twoDistances(distance: number, toolId?: string) {
 const holeEditor = createHoleEditor({
   toolPanel: () => toolPanel,
   tools: () => tools,
-  classify: (sels) => core.request<{ kind: string; count?: number; pick?: "wall" | "cylinder" | "other" }>("hole_selection", { selection: selectionPayload(sels) }),
+  classify: (sels) => core.request<HoleReply>("hole_selection", { selection: selectionPayload(sels) }),
   selection: () => app.currentSels,
   busy: () => armedTool !== null || !!viewport.interceptor,
 });
@@ -1285,11 +1337,14 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     }
   },
   tools: () => listedTools(),
+  gizmoCenter: () => viewport.manipulator.items.find((i) => i.info.param === "dx")?.info.anchor ?? null,
+  applyToAvailable: () => applyToVisible(app.currentSels, movableSketch() !== null, bodyList.order.length),
+  scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),
-  startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
+  startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
   modeHeader: (tool) => modeHeader(tool, tools, chooseMode),
-  waitFor: (tool) => waitForSelection(tool),
+  waitFor: (tool) => waitWithPanel(tool),
   usable: (tool) => (acceptsSelection(tool, expand(tool, app.currentSels)) || acceptsWithRail(tool, expand(tool, app.currentSels), app.chosenSketch) || (tool.id === "move_body" && movableSketch() !== null)) && (app.refined === null || refinedHas(tool.id)),
   preview(tool, values, editBody) {
     // One preview in flight at a time, the newest request waiting behind it (latest wins): the core answers in order, so
@@ -1303,7 +1358,11 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
       const id = sketchMove;
       sketchMove = null;
       try {
-        setCommitted(await core.request<MeshData>("sketch_move", { sketch_id: id, params: values, commit: true }), false);
+        const mesh = await core.request<MeshData>("sketch_move", { sketch_id: id, params: values, commit: true });
+        keptSketches.previewPlane(id, null);
+        setCommitted(mesh, false);
+        const copied = (mesh.header as { sketchId?: number }).sketchId;
+        if (copied !== undefined) pickRow({ list: "sketch", id: copied }); // a copy is what is selected afterwards
         usage.record(tool.id, "commit");
       } catch (e) {
         usage.record(tool.id, "error");
@@ -1448,11 +1507,14 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   changed: () => {
     if (toolPanel.isOpen) pushPullCard.close(); // another tool's form takes the card's place
     if (!toolPanel.isOpen) {
+      altCopyNote = "";
+      pointPicker.cancel(); // a point pick the closed form was waiting for (Apply during Pick destination point) must not stay armed
       viewport.manipulator.clear();
       void refreshSelectionHandles(); // back to the selection's own handles
     }
     renderChips();
     updateDivideFrame();
+    renderToolbar(); // the strip lights the button of the form now shown
   },
   async settleOpenForm() {
     await settleOpenArray();
@@ -1482,6 +1544,25 @@ let lastDragEvent = 0;
 // The value arrow of the selection's drag tool (push/pull's) starts the same drag as pressing the face: measure pick, typed value, Shift.
 viewport.handleStartsItemDrag = (info) =>
   !toolPanel.isOpen && selectionHandleTool?.id === "push_pull" && !info.toggle && info.param === dragParam(selectionHandleTool);
+// A bare tap of Alt switches Apply to: Copy on and the next tap off, before or during a Move/Rotate/Scale gizmo drag or while a value is typed on it (altcopy.ts).
+const altCopy = new AltCopyToggle({
+  applies: () => altCopyApplies(toolPanel.openToolId, toolPanel.host.applyToAvailable?.() ?? false),
+  current: () => toolPanel.applyToCopy,
+  set: (copy) => toolPanel.setApplyTo(copy), // what is on at release (or when the typed value is confirmed) stays until the tool applies or closes
+  say: (text) => {
+    altCopyNote = text;
+    status.classList.remove("error");
+    status.textContent = text;
+  },
+});
+window.addEventListener("keydown", (e) => {
+  if (altCopy.keyDown(e.key, e.repeat)) e.preventDefault(); // a bare Alt must not open the browser's menu
+}, true);
+window.addEventListener("keyup", (e) => {
+  if (altCopy.keyUp(e.key)) e.preventDefault(); // Alone, Alt types nothing, so a focused field does not matter
+}, true);
+window.addEventListener("pointerdown", () => altCopy.spoil(), true); // Alt+click is a modifier, not a tap
+window.addEventListener("wheel", () => altCopy.spoil(), true);
 viewport.manipulator.onDrag = (param, value, phase, x, y, linked) => {
   lastDragEvent = performance.now();
   if (sketch.onPlaneDrag(param, value, phase)) return; // a sketch's plane gizmo
@@ -1512,7 +1593,7 @@ renderToolbar();
 async function syncWithCore(hadModel: boolean) {
   void showLaunchNotice(core);
   tools = (await core.request<{ tools: ToolInfo[] }>("list_tools")).tools.filter((t) => !t.hidden);
-  tools.push(holeEditorTool()); // the one Hole Editor entry (no tool of its own in the core)
+  tools.push(holeEditorTool(), bossEditorTool()); // the Hole Editor and Boss Editor entries (no tool of their own in the core)
   tools.push(...modeGroupTools(tools)); // one entry per combined tool, its modes being tools of the core
   renderToolbar();
   toolPanel.renderList();

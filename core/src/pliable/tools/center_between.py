@@ -7,6 +7,7 @@ from OCP.GeomAbs import GeomAbs_Cylinder
 from OCP.gp import gp_Dir, gp_Pnt, gp_Vec
 
 from ..ops import MIN_DISTANCE, OperationError, OpResult, planar_normal
+from ..feature_finder import wall_of
 from ..shared.hole_groups import apply_holes, Hole
 from ..shared.solids import finish
 from ..tools import Accepts, register, Tool
@@ -83,7 +84,7 @@ class CenterBetween(Tool):
         if found is None:
             raise OperationError("Select one hole or boss and one or two flat faces")
         hole_face, a, b = found
-        hole = Hole.of(topology, topology.face_id(hole_face))
+        hole = wall_of(topology, topology.face_id(hole_face))
         if b is None:
             b = _opposite_flat(topology, a, hole)
             if b is None:

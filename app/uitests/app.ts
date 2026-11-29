@@ -25,10 +25,10 @@ export async function faceCount(page: Page): Promise<number> {
   return Number(found[1]);
 }
 
-/** Make one edit to the model with page controls only: add a box with the form's own values. */
+/** Make one edit to the model with page controls only: add a box (the Primitives tool opens on Box) with the form's own values. */
 export async function addBox(page: Page): Promise<void> {
   const before = await faceCount(page);
-  await page.getByRole("button", { name: "Add box" }).click();
+  await page.getByRole("button", { name: "Primitives" }).click();
   await page.locator("#dockbody button:visible", { hasText: /^Apply$/ }).click();
   await expect.poll(() => faceCount(page).catch(() => before)).toBeGreaterThan(before);
 }
@@ -170,6 +170,19 @@ export async function clickFace(page: Page, face: FaceSpot, held: string[] = [])
   await page.mouse.move(face.at.x, face.at.y);
   await page.mouse.click(face.at.x, face.at.y);
   for (const key of held) await page.keyboard.up(key);
+}
+
+/** Select a face with a click and return it with its place after the strip has changed to the face tools. Choosing a face swaps the strip's second row for a longer
+ *  one that can cover a place that was free before, so places are taken again once it is showing, and a face that is now covered is replaced by one that is not. */
+export async function selectFace(page: Page): Promise<FaceSpot> {
+  const [first] = await clickableFaces(page);
+  await clickFace(page, first);
+  await expect(page.getByRole("button", { name: "Align face" })).toBeVisible();
+  const now = await clickableFaces(page);
+  const still = now.find((f) => f.id === first.id);
+  if (still) return still;
+  await clickFace(page, now[0]);
+  return now[0];
 }
 
 /** A place on the canvas where a click picks nothing. */

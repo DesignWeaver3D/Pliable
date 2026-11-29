@@ -2,32 +2,30 @@
 import type { Item } from "./manipulator.ts";
 import * as THREE from "three";
 import type { HandleInfo } from "./tools.ts";
-import { AXIS_LINE, HANDLE_OUTLINE, handleColors, handleValue, travelFor, ARC_HALF_SPAN, ARC_STEPS, ARC_REST_OPACITY, COLOR_SNAPPED } from "./handlemath.ts";
+import { handleColors, handleValue, travelFor } from "./handlemath.ts";
+import { makeLabel } from "./gizmolabel.ts";
+import { arcPointsOn, polylineDistance } from "./gizmoarc.ts";
+import { arrowHeadGeometry, arrowLine, outlinedGrip } from "./gizmoarrow.ts";
+import { UNIFORM_CUBE_SIZE, ARROW_TIP_OFFSET, AXIS_LINE, AXIS_LINE_OPACITY, ARC_REST_OPACITY, RING_REST_OPACITY, SNAP_TICK_OPACITY, COLOR_SNAPPED } from "./gizmostyle.ts";
 import { pieLines, pieTangent } from "./piegizmo.ts";
+import { isUniformCube } from "./gizmoscale.ts";
 import type { Manipulator } from "./manipulator.ts";
 
 /** The part of the Manipulator this file uses. */
 export type HandleBuildContext = Pick<Manipulator, "active" | "layer" | "onDrag" | "root" | "screen">;
 
 export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
-  const material = () => new THREE.MeshBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true });
   const group = new THREE.Group();
   group.renderOrder = 10;
   const dir = new THREE.Vector3(...info.direction);
   group.position.set(...info.anchor);
-  const resize = info.kind === "resize" && !info.toggle;
+  const resize = (info.kind === "resize" || info.kind === "scale") && !info.toggle;
   const arrowhead = info.arrowhead && !info.toggle;
-  const geometry = info.toggle ? new THREE.SphereGeometry(0.17, 16, 12) : resize && !arrowhead ? new THREE.BoxGeometry(0.3, 0.3, 0.3) : new THREE.ConeGeometry(0.16, 0.42, 16);
-  const tip = new THREE.Mesh(geometry, material());
-  tip.renderOrder = 11;
-  // A dark outline so the grip stays visible against light surfaces: a slightly larger back-facing copy drawn just beneath it.
-  const outline = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: HANDLE_OUTLINE, side: THREE.BackSide, depthTest: false, transparent: true, opacity: 0.6 }));
-  outline.scale.setScalar(1.2);
-  outline.renderOrder = 10;
-  tip.add(outline);
+  const geometry = info.toggle ? new THREE.SphereGeometry(0.17, 16, 12) : resize && !arrowhead ? new THREE.BoxGeometry(0.3, 0.3, 0.3) : arrowHeadGeometry();
+  const tip = outlinedGrip(geometry, handleColors(info).rest); // with the dark outline that keeps it visible against light surfaces
   if (arrowhead) {
     tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    tip.position.copy(dir).multiplyScalar(-0.21); // the cone's point sits on the anchor, the end of the dimension line
+    tip.position.copy(dir).multiplyScalar(-ARROW_TIP_OFFSET); // the cone's point sits on the anchor, the end of the dimension line
   } else if (resize) {
     tip.position.copy(dir).multiplyScalar(-0.15); // the grip sits on the anchor, with a thin stem back to the model
   } else if (!info.toggle) {
@@ -38,11 +36,12 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   }
   // A resize grip's stem runs from the cube back into the model; every other arm points away from its anchor.
   const armEnd = resize ? dir.clone().multiplyScalar(-1) : dir.clone();
-  const arm = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), info.toggle ? new THREE.Vector3() : armEnd]),
-    new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true }),
-  );
-  arm.renderOrder = 10;
+  const arm = arrowLine(new THREE.Vector3(), info.toggle ? new THREE.Vector3() : armEnd, handleColors(info).rest);
+  if (isUniformCube(info)) {
+    tip.scale.setScalar(UNIFORM_CUBE_SIZE); // the cube on the center: neutral and larger, so it reads as "all directions"
+    tip.position.set(0, 0, 0);
+    arm.visible = false;
+  }
   group.add(tip, arm);
   manip.root.add(group);
   let axis: THREE.Group | undefined;
@@ -63,12 +62,9 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     const [cx, cy, cz, radius] = info.ring;
     const normal = new THREE.Vector3(...info.axis);
     const points = info.arc
-      ? Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
-          const a = -ARC_HALF_SPAN + (2 * ARC_HALF_SPAN * i) / ARC_STEPS;
-          return new THREE.Vector3(Math.cos(a), Math.sin(a), 0).multiplyScalar(radius);
-        })
+      ? arcPointsOn(new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), radius, info.span ? (info.span * Math.PI) / 180 : undefined)
       : Array.from({ length: 65 }, (_, i) => new THREE.Vector3(Math.cos((i / 64) * Math.PI * 2), Math.sin((i / 64) * Math.PI * 2), 0).multiplyScalar(radius));
-    const circle = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true, opacity: info.arc ? ARC_REST_OPACITY : 0.55 }));
+    const circle = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: handleColors(info).rest, depthTest: false, transparent: true, opacity: info.arc ? ARC_REST_OPACITY : RING_REST_OPACITY }));
     circle.renderOrder = 9;
     circle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
     circle.userData.base = circle.quaternion.clone();
@@ -79,7 +75,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     axis.position.set(cx, cy, cz);
     axis.add(circle);
     if (info.arc && info.snaps?.length) {
-      const ticks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLOR_SNAPPED, depthTest: false, transparent: true, opacity: 0.9 }));
+      const ticks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: COLOR_SNAPPED, depthTest: false, transparent: true, opacity: SNAP_TICK_OPACITY }));
       ticks.renderOrder = 9;
       ticks.quaternion.copy(circle.userData.base);
       axis.add(ticks);
@@ -88,21 +84,19 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
   } else if (info.axisFrom) {
     axis = new THREE.Group();
     axis.renderOrder = 9;
-    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: 0.9 }));
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: AXIS_LINE_OPACITY }));
     line.renderOrder = 9;
     const dot = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true }));
     dot.renderOrder = 9;
     axis.add(line, dot);
     if (info.extension) {
-      const ends = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: 0.9 }));
+      const ends = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: AXIS_LINE, depthTest: false, transparent: true, opacity: AXIS_LINE_OPACITY }));
       ends.renderOrder = 9;
       axis.add(ends);
     }
     manip.root.add(axis);
   }
-  const label = document.createElement("div");
-  label.style.cssText = "position:absolute;padding:1px 5px;border-radius:3px;background:rgba(20,20,24,.85);color:#ffd9a0;font:11px sans-serif;white-space:nowrap;transform:translate(10px,-50%)";
-  manip.layer.append(label);
+  const label = makeLabel(manip.layer, "transform:translate(10px,-50%)");
   if (info.badge) {
     tip.visible = false; // a number over its point: no grip
     arm.visible = false;
@@ -111,7 +105,7 @@ export function buildHandle(manip: HandleBuildContext, info: HandleInfo): Item {
     arm.visible = false; // the dimension line is drawn from axisFrom; the value sits in the middle of it
     label.style.transform = "translate(-50%,-50%)";
   }
-  const made: Item = { info: { ...info }, declared: info.ring && !info.pie ? info : undefined, baseDirection: info.turnedBy ? dir.clone() : undefined, group, tip, arm, axis, label, travel: 0, shift: new THREE.Vector3() };
+  const made: Item = { info: { ...info }, declared: (info.ring && !info.pie) || info.radial ? info : undefined, baseDirection: info.turnedBy ? dir.clone() : undefined, group, tip, arm, axis, label, travel: 0, shift: new THREE.Vector3() };
   if (info.pie || info.badge || arrowhead) editableLabel(manip, made);
   return made;
 }
@@ -195,10 +189,5 @@ export function arcDistance(manip: HandleBuildContext, item: Item, pointer: THRE
   circle.updateWorldMatrix(true, false);
   const position = circle.geometry.getAttribute("position");
   const points = Array.from({ length: position.count }, (_, i) => manip.screen(circle.localToWorld(new THREE.Vector3().fromBufferAttribute(position, i))));
-  let best = Infinity;
-  for (let i = 0; i + 1 < points.length; i++) {
-    const segment = new THREE.Line3(new THREE.Vector3(points[i].x, points[i].y, 0), new THREE.Vector3(points[i + 1].x, points[i + 1].y, 0));
-    best = Math.min(best, segment.closestPointToPoint(new THREE.Vector3(pointer.x, pointer.y, 0), true, new THREE.Vector3()).distanceTo(new THREE.Vector3(pointer.x, pointer.y, 0)));
-  }
-  return best;
+  return polylineDistance(points, pointer);
 }

@@ -43,15 +43,15 @@ export interface SelectionDeps {
 export function createSelection(d: SelectionDeps) {
   const { viewport, core, navCube, measurePanel, dimensionOverlay, selected, renderChips, renderToolbar, renderSketchBar, dropPendingProfile, setChosenSketch, pickRow, refreshSelectionHandles, logOnce } = d;
 
-  function setSelection(sels: Sel[]) {
+  function setSelection(sels: Sel[], onItem = false) {
     if (isArrayTool(d.toolPanel.openToolId)) {
       // Clicking empty space away from an array being edited applies it, like any other open tool; the click itself is not carried over (the preview's ids are not the model's).
-      if (clickAway(sels) === "ignore") { viewport.selectItems(app.currentSels); return; } // another item: the form stays open
+      if (clickAway(sels, onItem) === "ignore") { viewport.selectItems(app.currentSels); return; } // another item: the form stays open
       if (!app.askingArray) void d.toolPanel.apply();
       return;
     }
     if (closesUnchangedCard(d.toolPanel.isCard, d.toolPanel.hasPreview)) d.toolPanel.close(); // a Hole Editor card nothing was changed in has nothing to apply: it closes and the new selection may open it again; a changed one follows the rules below like any tool card
-    if (d.toolPanel.isOpen && clickAway(sels) === "ignore") { viewport.selectItems(app.currentSels); return; } // another item: the open tool card stays as it is
+    if (d.toolPanel.isOpen && clickAway(sels, onItem) === "ignore") { viewport.selectItems(app.currentSels); return; } // another item: the open tool card stays as it is
     // The picked region stays a pick while it is still selected, alone or with an edge or global axis added to it (Revolve face from a sketch).
     if (app.pendingProfile && (app.committed !== app.pendingProfile.mesh || !app.pendingProfile.faces.every((f) => sels.some((s) => s.kind === "face" && s.id === f)) || sels.some((s) => s.kind === "face" ? !app.pendingProfile!.faces.includes(s.id) : s.kind !== "edge" && s.kind !== "axis"))) {
       if (app.committed === app.pendingProfile.mesh && !d.toolPanel.isOpen) void dropPendingProfile(); // clicked away from the picked region: it was only a pick

@@ -60,22 +60,16 @@ def _array_source(topology, selection) -> TopoDS_Shape:
 
 def _feature_holes(topology, selection) -> list:
     """The holes and bosses the selection names when every selected face is the full round wall of one (then an array copies those features, not the body); else an empty list."""
-    from .hole_groups import Hole
+    from ..feature_finder import selected_features
 
     if not selection.faces:
         return []
-    from ..splitwalls import wall_chain
-    from .hole_copy import hole_cutter
-
     try:
-        holes, seen, covered = [], set(), set()
-        for i in selection.faces:
-            if i in seen:
-                continue
-            seen.update(wall_chain(topology, i))
-            hole = Hole.of(topology, i)
+        holes, covered = [], set()
+        for feature in selected_features(topology, selection):
+            hole = feature.wall
             if not hole.boss:  # a hole is copied whole: counterbore, countersink and thread too
-                found = hole_cutter(topology, i)
+                found = feature.cutter
                 if found is not None:
                     if found[1] & covered:
                         continue

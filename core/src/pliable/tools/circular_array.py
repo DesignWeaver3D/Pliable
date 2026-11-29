@@ -18,6 +18,7 @@ class CircularArray(Tool):
     `angle` is the total sweep; 360 spreads the copies evenly all the way round."""
 
     id = "circular_array"
+    interaction = "others"  # fuses the copies into every open body; "this" fuses only into the body they come from (shared/bodies.py)
     whole_model_needs_one_body = True
     label = "Circular array"
     description = "Makes copies of a body (select any of its faces, or nothing for the whole model; select only the round walls of holes or bosses to copy just those features) around the X, Y or Z axis through the origin, or around a picked edge (Pick axis edge), and fuses them. The count includes the original; 360 spreads them round a full circle. Drag the pie-slice grip for the angle (up to 360) and use the mouse wheel over the number on the source for the count."

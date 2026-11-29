@@ -3,7 +3,8 @@
 from OCP.gp import gp_Vec
 
 from ..ops import MIN_DISTANCE, OperationError, OpResult
-from ..shared.hole_groups import _CylinderFaces, _holes, apply_holes
+from ..feature_finder import selected_walls
+from ..shared.hole_groups import _CylinderFaces, apply_holes
 from ..shared.solids import finish
 from ..tools import Accepts, Handle, Param, register
 
@@ -21,7 +22,7 @@ class MoveHole(_CylinderFaces):
     def handles(self, topology, selection, values):
         # Three move arrows (X, Y, Z) at the middle of the first selected hole or boss, at its moved position.
         try:
-            hole = _holes(topology, selection)[0]
+            hole = selected_walls(topology, selection)[0]
         except OperationError:
             return []  # a partly round cylinder (a fillet) has no hole axis to hang the arrows on
         middle = hole.origin.Translated(gp_Vec(hole.direction).Multiplied(hole.length / 2))
@@ -36,7 +37,7 @@ class MoveHole(_CylinderFaces):
             return OpResult(shape, [topology.face(i) for i in selection.faces])
         from ..holes import follow_cylinder
 
-        holes = _holes(topology, selection)
+        holes = selected_walls(topology, selection)
         result = finish(apply_holes(shape, holes, [(None, offset)] * len(holes)))
         for i in selection.faces:
             result.tracked_faces += follow_cylinder(result.shape, topology.face(i), offset)

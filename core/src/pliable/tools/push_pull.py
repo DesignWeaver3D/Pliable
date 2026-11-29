@@ -202,10 +202,11 @@ def _all_round_walls(topology, selection) -> bool:
 def _push_round_walls(topology, selection, distance: float) -> OpResult:
     """Push/pull on a hole or boss wall moves the wall along its normal: a hole shrinks when the wall is pushed
     toward the axis (material added) and a boss grows when pulled outward, so the radius changes by `distance`."""
-    from ..shared.hole_groups import Hole, apply_holes
+    from ..feature_finder import selected_walls
+    from ..shared.hole_groups import apply_holes
     from ..shared.solids import finish
 
-    holes = Hole.of_selection(topology, selection)
+    holes = selected_walls(topology, selection)
     moves = []
     for hole in holes:
         radius = hole.radius + distance if hole.boss else hole.radius - distance

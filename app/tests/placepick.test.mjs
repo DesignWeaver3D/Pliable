@@ -61,3 +61,11 @@ test("hole mouth centers come from the nearest square planes on each side", asyn
   ];
   assert.deepEqual(mouthPoints([5, 5, 5], [0, 0, 1], planes), [[5, 5, 0], [5, 5, 10]]);
 });
+
+test("a destination pick moves from the picked base, else from the gizmo's own center, else from the origin", async () => {
+  const { moveFrom, moveVector } = await import("../src/placepick.ts");
+  assert.deepEqual(moveFrom([1, 2, 3], [9, 9, 9], [5, 5, 5]), [1, 2, 3]); // a picked base wins
+  assert.deepEqual(moveFrom(null, [14, 12, 10], [4, 2, 0]), [10, 10, 10]); // the arrows sit at the body center plus the move typed so far
+  assert.deepEqual(moveFrom(null, null, [4, 2, 0]), [0, 0, 0]); // tools without a pivot keep the origin
+  assert.deepEqual(moveVector(moveFrom(null, [14, 12, 10], [4, 2, 0]), [20, 20, 20]), [10, 10, 10]);
+});

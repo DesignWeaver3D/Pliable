@@ -22,3 +22,17 @@ test("a member and its group find the same group; others find none", () => {
 test("a group whose first mode the core did not list gets no entry", () => {
   assert.deepEqual(modeGroupTools([info("fillet_per_edge"), info("variable_fillet")]), []);
 });
+
+test("the four arrays are one drawer entry that accepts nothing selected", () => {
+  const entries = modeGroupTools([info("linear_array"), info("circular_array")]);
+  for (const id of ["linear_array", "circular_array", "concentric_array", "path_array"]) assert.ok(MODE_MEMBERS.has(id));
+  assert.deepEqual(entries.map((e) => e.id), ["array_modes"]);
+  assert.equal(entries[0].accepts.anyOf, undefined);
+  assert.equal(modeGroupOf("path_array").id, "array_modes");
+});
+
+test("the six primitives are one Add entry", () => {
+  const entries = modeGroupTools([info("add_box"), info("add_cone")]);
+  for (const id of ["add_box", "add_cylinder", "add_sphere", "add_cone", "add_torus", "add_prism"]) assert.ok(MODE_MEMBERS.has(id));
+  assert.ok(entries.some((e) => e.id === "add_modes"));
+});
