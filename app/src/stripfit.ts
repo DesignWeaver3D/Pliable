@@ -49,3 +49,9 @@ export function stripRoom(viewWidth: number, leftReserve: number, rightReserve: 
   const width = Math.max(120, viewWidth - leftReserve - rightReserve);
   return { width, centre: leftReserve + width / 2 };
 }
+
+/** The width a single row of buttons takes: their widths plus the gaps between them. It does not depend on where the row
+ *  sits, so it stays right when the row is centered in the strip. */
+export function rowWidth(widths: number[], gap: number): number {
+  return widths.reduce((sum, x) => sum + x, 0) + gap * Math.max(0, widths.length - 1);
+}

@@ -31,3 +31,10 @@ test("the strip is centered in the room between the left and right sides", () =>
   assert.deepEqual(stripRoom(1400, 540, 160), { width: 700, centre: 890 });
   assert.equal(stripRoom(300, 240, 240).width, 120);
 });
+
+test("a row is as wide as its buttons and gaps, wherever it is placed", async () => {
+  const { rowWidth } = await import("../src/stripfit.ts");
+  assert.equal(rowWidth([], 6), 0);
+  assert.equal(rowWidth([100], 6), 100);
+  assert.equal(rowWidth([100, 50, 70], 6), 232);
+});

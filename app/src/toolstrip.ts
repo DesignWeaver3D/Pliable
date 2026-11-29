@@ -3,7 +3,7 @@
 import { constraintTip } from "./sketchconstrainthelp.ts";
 import { stripChoices } from "./sketchconstraintgroups.ts";
 import { chooseAtCursor } from "./sketchmenu.ts";
-import { stripRoom } from "./stripfit.ts";
+import { rowWidth, stripRoom } from "./stripfit.ts";
 import { constraintIcon, sketchIcon, toolIcon, uiIcon } from "./icons.ts";
 import { groupingFor, pickTools, SECOND_ROW, STRIP_LABELS, TOP_ROW } from "./stripgroups.ts";
 import { toolTooltip, type ToolInfo } from "./tools.ts";
@@ -154,10 +154,10 @@ export function createToolStrip(d: StripDeps) {
     // The first row is the same for every selection; the second row is the grouping for the kind of selection, then its helper buttons.
     d.toolbar.replaceChildren(...top, Object.assign(document.createElement("div"), { className: "rowbreak" }), ...second, ...d.selectionHelpers(), more);
     // When the first row is wider than the room (drawer open, narrow window) its buttons show icons only, so it stays one row and nothing moves.
-    const box = d.toolbar.getBoundingClientRect();
     const rects = top.map((b) => b.getBoundingClientRect());
-    const room1 = box.width - 2 * (rects[0] ? rects[0].left - box.left : 0); // the strip's own padding, read from where the first button sits
-    const used = rects.length ? rects[rects.length - 1].right - rects[0].left : 0; // only meaningful while the row has not wrapped: a wrapped row reads wider than the room
+    const room1 = d.toolbar.clientWidth; // the strip's inner width; the row is centered, so where the first button sits says nothing about it
+    const gap = rects.length > 1 ? Math.max(0, rects[1].left - rects[0].right) : 0; // the gap between the first two buttons
+    const used = rowWidth(rects.map((r) => r.width), gap); // the buttons and gaps added up; only meaningful while the row has not wrapped: a wrapped row reads wider than the room
     const wrapped = rects.some((r) => r.top > rects[0].top + 1);
     if (wrapped || used > room1) for (const b of top) b.classList.add("compact");
   }

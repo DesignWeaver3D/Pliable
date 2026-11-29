@@ -184,7 +184,7 @@ Seeded on 2026-10-20 from the owner's statements in the decisions log. The owner
 
 ## Layout
 
-- The tool strip is fixed at top center. The context strip has no box behind it, fills each row from the left, spans from the bodies list to the nav cube group, wraps to two rows, and shows "... More" only when a third row would be needed.
+- The tool strip is fixed at top center. The context strip has no box behind it, centers each row of buttons the way the sketch strip does, spans from the bodies list to the nav cube group, wraps to two rows, and shows "... More" only when a third row would be needed. (owner, 2026-11-29)
 - A tool strip button is lit exactly while its tool's parameters are shown in the panel (the Push/Pull card, the Hole Editor or Boss Editor sections, a combined tool's mode, any tool form), and carries no extra word. (owner, 2026-11-27)
 - When a grayed tool is chosen (strip, drawer or command search), its parameters show in the panel at once with nothing previewed and the status line names the selection it needs; selecting that starts the tool as usual. The Hole Editor, Boss Editor and drag tools other than Push/Pull show only the status line. (owner, 2026-11-27)
 - The Tools handle sits on the left edge of the 3D view.
