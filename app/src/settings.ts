@@ -246,31 +246,23 @@ export function createSettingsWindow(host: HTMLElement) {
   const scaleRow = document.createElement("label");
   scaleRow.title = "Make text, icons and buttons larger or smaller, from 50 to 300 percent. Works in the desktop app only; a browser tab uses the browser's own zoom (Ctrl and +)";
   const scaleText = document.createElement("span");
-  const scaleRange = document.createElement("input");
-  scaleRange.type = "range";
-  scaleRange.min = "50";
-  scaleRange.max = "300";
-  scaleRange.step = "5";
-  scaleRange.title = scaleRow.title;
   const scaleBox = numericField(document.createElement("input"));
   scaleBox.size = 4;
   scaleBox.title = scaleRow.title;
   const scaleReset = document.createElement("button");
-  scaleReset.textContent = "Reset";
+  scaleReset.textContent = "Reset Interface Scale";
   scaleReset.title = "Put the interface scale back to 100 percent";
   const showScale = () => {
     scaleText.textContent = "Interface scale (%)";
-    scaleRange.value = String(settings.interfaceScale);
     if (document.activeElement !== scaleBox) scaleBox.value = fieldText(settings.interfaceScale);
   };
-  scaleRange.oninput = () => updateSettings({ interfaceScale: fieldNumber(scaleRange) ?? settings.interfaceScale });
   scaleBox.onchange = () => {
     const n = fieldNumber(scaleBox);
     updateSettings({ interfaceScale: n === null ? settings.interfaceScale : n });
     scaleBox.value = fieldText(settings.interfaceScale);
   };
   scaleReset.onclick = () => updateSettings({ interfaceScale: DEFAULTS.interfaceScale });
-  scaleRow.append(scaleText, scaleRange, scaleBox, scaleReset);
+  scaleRow.append(scaleText, scaleBox, scaleReset);
   showScale();
   onSettingsChange(showScale);
   const colorsRow = document.createElement("label");
