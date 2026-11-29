@@ -25,7 +25,8 @@ export function installBoxKindControl(button: HTMLButtonElement) {
     name.textContent = boxKindLabel(settings.boxKind);
     button.setAttribute("aria-label", `Box selects: ${name.textContent}`);
   };
-  button.append(uiIcon("boxselect", 18), name, uiIcon("caret", 10));
+  const caption = Object.assign(document.createElement("span"), { textContent: "Box Select" });
+  button.append(uiIcon("boxselect", 18), caption, name, uiIcon("caret", 10));
   button.addEventListener("click", async () => {
     const r = button.getBoundingClientRect();
     const picked = await chooseAtCursor({ x: r.left - 8, y: r.bottom - 8 }, BOX_KIND_OPTIONS.map((o) => ({ ...o, label: `${o.value === settings.boxKind ? "✓ " : "   "}${o.label}` })), 12);
