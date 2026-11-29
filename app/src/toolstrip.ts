@@ -8,6 +8,7 @@ import { constraintIcon, sketchIcon, toolIcon, uiIcon } from "./icons.ts";
 import { groupingFor, pickTools, SECOND_ROW, STRIP_LABELS, TOP_ROW } from "./stripgroups.ts";
 import { toolTooltip, type ToolInfo } from "./tools.ts";
 import type { Sel } from "./viewport.ts";
+import { onSettingsChange, settings } from "./settings.ts";
 import { SKETCH_SHORT_LABELS, SKETCH_TOOLS, type Tool as SketchTool } from "./sketchtypes.ts";
 
 export interface StripDeps {
@@ -59,7 +60,7 @@ export function createToolStrip(d: StripDeps) {
     const tool = d.sketchTool();
     const choices = stripChoices(d.sketchConstraints());
     const names = d.sketchNames();
-    const key = `sketch|${names.drawing}${names.constraints}|${tool}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
+    const key = `sketch|${settings.buttonStyle}|${names.drawing}${names.constraints}|${tool}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
     if (key === toolbarKey) return;
     toolbarKey = key;
     d.toolbar.classList.add("sketching");
@@ -136,7 +137,7 @@ export function createToolStrip(d: StripDeps) {
     const room = stripWidthAvailable(d);
     const available = Math.round(room.width);
     const centre = Math.round(room.centre);
-    const key = `${[...usable].join(",")}|${active}|${grouping}|${d.selection().length}|${helperKey}|${available}|${centre}`;
+    const key = `${settings.buttonStyle}|${[...usable].join(",")}|${active}|${grouping}|${d.selection().length}|${helperKey}|${available}|${centre}`;
     if (key === toolbarKey) return; // unchanged: keep the buttons (avoids flicker as the core's replies arrive)
     toolbarKey = key;
     d.toolbar.style.maxWidth = `${available}px`;
@@ -163,5 +164,6 @@ export function createToolStrip(d: StripDeps) {
 
 
   window.addEventListener("resize", () => renderToolbar());
+  onSettingsChange(() => renderToolbar()); // the button style changes the widths the first row is fitted to
   return { renderToolbar };
 }

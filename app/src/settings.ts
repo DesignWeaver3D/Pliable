@@ -28,10 +28,12 @@ export interface Settings {
   decimalComma: boolean;
   /** Draw the scale cubes of the Move/Rotate/Scale gizmo (the button in its parameters panel; scaling is little used in engineering work). */
   showScaleCubes: boolean;
+  /** How tool buttons that show a name are laid out: "inline" puts the icon beside the name, "stacked" puts a larger icon above it. */
+  buttonStyle: "inline" | "stacked";
 }
 
 const KEY = "pliable.settings";
-const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true };
+const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true, buttonStyle: "inline" };
 
 export const settings: Settings = { ...DEFAULTS };
 const listeners: Array<() => void> = [];
@@ -44,8 +46,15 @@ try {
 } catch {
   /* storage can be blocked; defaults apply */
 }
+if (settings.buttonStyle !== "stacked") settings.buttonStyle = "inline"; // only the two known values
 setDecimals(settings.displayDecimals);
 setDecimalComma(settings.decimalComma);
+applyButtonStyle();
+
+/** Put the button style on the page: the style sheet lays out every named tool button from this one class. */
+function applyButtonStyle() {
+  if (typeof document !== "undefined") document.documentElement.classList.toggle("stackedbtns", settings.buttonStyle === "stacked");
+}
 
 export function onSettingsChange(fn: () => void) {
   listeners.push(fn);
@@ -55,6 +64,7 @@ export function updateSettings(patch: Partial<Settings>) {
   Object.assign(settings, patch);
   setDecimals(settings.displayDecimals);
   setDecimalComma(settings.decimalComma);
+  applyButtonStyle();
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
@@ -88,6 +98,7 @@ export const SETTING_ENTRIES: { id: string; label: string; keywords: string[] }[
   { id: "randomBodyColors", label: "Random body colors", keywords: ["colour", "color", "muted", "bodies", "solids", "names", "tint"] },
   { id: "glossyLook", label: "Glossy plastic look", keywords: ["material", "shiny", "gloss", "realistic", "reflection", "flat", "graphics", "slow"] },
   { id: "material", label: "Default material", keywords: ["body", "plastic", "pla", "petg", "abs", "asa", "resin", "metal", "steel", "aluminium", "copper", "gold", "silver", "titanium", "cobalt", "look", "density"] },
+  { id: "buttonStyle", label: "Button style", keywords: ["tool buttons", "icons", "stacked", "in-line", "inline", "names", "labels", "toolbar", "larger icons"] },
   { id: "hints", label: "Hints", keywords: ["tips", "help line", "learning", "turn off"] },
   { id: "keys", label: "Keyboard shortcuts", keywords: ["hotkeys", "bindings", "rebind"] },
 ];
@@ -116,6 +127,8 @@ export function settingValue(id: string): string {
       return settings.randomBodyColors ? "on" : "off";
     case "boxKind":
       return settings.boxKind;
+    case "buttonStyle":
+      return settings.buttonStyle === "stacked" ? "stacked" : "in-line";
     case "hints":
       return hintsBinding ? (hintsBinding.get() ? "on" : "off") : "";
     default:
@@ -184,6 +197,22 @@ export function createSettingsWindow(host: HTMLElement) {
   boxSelect.value = settings.boxKind;
   boxSelect.onchange = () => updateSettings({ boxKind: boxSelect.value as Settings["boxKind"] });
   boxRow.append(boxText, boxSelect);
+  const styleRow = document.createElement("label");
+  styleRow.title = "How tool buttons that show a name look. In-line puts the icon beside the name. Stacked puts a larger icon above the name, which is easier to see. Applies to the top tool strip and the sketch drawing and constraint buttons";
+  const styleText = document.createElement("span");
+  styleText.textContent = "Button style";
+  const styleSelect = document.createElement("select");
+  for (const [value, name] of [["inline", "In-line (icon beside the name)"], ["stacked", "Stacked (icon above the name)"]]) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = name;
+    styleSelect.append(o);
+  }
+  styleSelect.title = styleRow.title;
+  styleSelect.value = settings.buttonStyle;
+  styleSelect.onchange = () => updateSettings({ buttonStyle: styleSelect.value as Settings["buttonStyle"] });
+  styleRow.append(styleText, styleSelect);
+  onSettingsChange(() => (styleSelect.value = settings.buttonStyle));
   const colorsRow = document.createElement("label");
   colorsRow.title = "Give every body its own muted color in the 3D view, with its name in the body list in the same color";
   const colorsCheck = document.createElement("input");
@@ -259,6 +288,7 @@ export function createSettingsWindow(host: HTMLElement) {
   const build = () => {
     seeThrough.dataset.setting = "seeThrough";
     boxRow.dataset.setting = "boxKind";
+    styleRow.dataset.setting = "buttonStyle";
     hintsRow.dataset.setting = "hints";
     commaRow.dataset.setting = "decimalComma";
     colorsRow.dataset.setting = "randomBodyColors";
@@ -278,6 +308,7 @@ export function createSettingsWindow(host: HTMLElement) {
     commaRow,
     slider("Sharp edge angle", "sharpAngle", 5, 90, "Sharp edges selects connected edges whose faces meet at this angle or more."),
     boxRow,
+    styleRow,
     seeThrough,
     slider("See-through opacity", "seeThroughOpacity", 0, 60, "How visible the faces stay while see-through is on. 0 is fully clear; higher shows the surface more."),
     colorsRow,
