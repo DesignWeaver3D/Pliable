@@ -34,7 +34,7 @@ Run it rather than waiting for CI. A pull request is tested on Linux only, becau
 
 Documentation is finished before the tag. `PREV` is the last release tag (`git describe --tags --abbrev=0`).
 
-1. **Version number:** the owner picks it. The 0.4 series lasts until 1.0, so a release is normally the next patch number.
+1. **Version number:** the owner picks it.
 2. **Set the version** in `core/src/pliable/__init__.py`, `core/pyproject.toml`, `desktop/src-tauri/Cargo.toml` and `desktop/src-tauri/tauri.conf.json`, and in the project's own entries of the lock files: `pliable` in `core/uv.lock` and `pliable-desktop` in `desktop/src-tauri/Cargo.lock`. `app/package.json` stays at 0.0.0.
 3. **Documents:** the README status line names the new version and links its release page; `docs/release-notes.md` replaces the previous "Changes in" section with this release's user-visible changes (read `git log PREV..HEAD`; describe behavior, not code); `docs/known-limitations.md` is read and corrected where the release changed something.
 4. **Third-party notices:** if `git diff --stat PREV..HEAD` shows a change to a dependency lock file, review `THIRD_PARTY_NOTICES.md` for the added or changed packages, then run `python scripts/check_release_docs.py --update-fingerprints`.
