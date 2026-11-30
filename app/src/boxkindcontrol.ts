@@ -25,7 +25,8 @@ export function installBoxKindControl(button: HTMLButtonElement) {
     name.textContent = boxKindLabel(settings.boxKind);
     button.setAttribute("aria-label", `Box selects: ${name.textContent}`);
   };
-  const caption = Object.assign(document.createElement("span"), { textContent: "Box Select" });
+  const caption = Object.assign(document.createElement("span"), { textContent: "Box Select:" });
+  name.className = "boxname"; // takes the spare room, so the label stays beside the icon and the caret stays at the right
   button.append(uiIcon("boxselect", 18), caption, name, uiIcon("caret", 10));
   button.addEventListener("click", async () => {
     const r = button.getBoundingClientRect();
