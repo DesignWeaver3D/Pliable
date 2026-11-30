@@ -65,6 +65,9 @@ class _Solver:
         except KeyError:
             raise SketchError(f"Unknown point {pid}") from None
 
+    def _fixed(self, pid) -> bool:
+        return any(p["id"] == pid and p.get("fixed") for p in self.sketch.get("points", []))
+
     def _add_entity(self, e: dict):
         s, g = self.system, SOLVE_GROUP
         kind = e["type"]
@@ -75,8 +78,18 @@ class _Solver:
             param = s.addParamV(e["radius"], g)
             self.radii[e["id"]] = param
             self.entities[e["id"]] = (kind, s.addCircle(self._point(e["center"]), normal, s.addDistance(param, g), g))
-            if e.get("reference") and next((p for p in self.sketch.get("points", []) if p["id"] == e["center"]), {}).get("fixed"):
+            if e.get("reference") and self._fixed(e["center"]):
                 s.addDiameter(2 * e["radius"], self.entities[e["id"]][1], g)  # a projected circle never changes size, like its fixed center
+        elif kind == "arc" and e.get("reference") and all(self._fixed(e[k]) for k in ("center", "start", "end")):
+            # A projected arc has all three points pinned, so the arc's own "both ends the same distance from the center" rule is already decided and
+            # the solver would report it as redundant and fail the whole sketch. It is solved as a circle of its radius instead (only inside the solver).
+            c = self.sketch["points"]
+            centre, start = (next(p for p in c if p["id"] == e[k]) for k in ("center", "start"))
+            radius = math.hypot(start["u"] - centre["u"], start["v"] - centre["v"])
+            normal = s.addNormal2d(self.workplane, g)
+            circle = s.addCircle(self._point(e["center"]), normal, s.addDistance(s.addParamV(radius, g), g), g)
+            s.addDiameter(2 * radius, circle, g)
+            self.entities[e["id"]] = ("circle", circle)
         elif kind == "arc":
             # Every arc keeps its two ends the same distance from its center, so arcs about one center that join end to end in a closed loop (a circle
             # trimmed into arcs) would repeat that condition once more than the loop can hold, and the solve would fail as redundant: the arc that

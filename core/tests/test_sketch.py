@@ -237,6 +237,47 @@ def test_projected_circle_keeps_its_size_when_a_line_end_is_held_on_it():
     assert coords(result)[2] == pytest.approx((10, 0), abs=1e-6)
 
 
+def _projected_arc(a0, a1, radius=20.0):
+    points = [{"id": 1, "u": 0, "v": 0, "fixed": True}]
+    points += [{"id": 2 + k, "u": radius * math.cos(a), "v": radius * math.sin(a), "fixed": True} for k, a in enumerate((a0, a1))]
+    return points, {"id": 1001, "type": "arc", "center": 1, "start": 2, "end": 3, "construction": True, "reference": True}
+
+
+@pytest.mark.parametrize("sweep", [math.pi / 2, math.pi, 1.5 * math.pi])
+def test_projected_arc_alone_solves(sweep):
+    points, arc = _projected_arc(0.3, 0.3 + sweep)
+    result = sketch.solve(sketch_of(points, [arc]))
+    assert result["status"] == "ok"
+    assert coords(result)[2] == pytest.approx((20 * math.cos(0.3), 20 * math.sin(0.3)), abs=1e-6)
+
+
+def test_line_from_a_projected_arc_to_a_circle_solves_and_the_arc_stays():
+    points, arc = _projected_arc(0, math.pi)
+    points += [{"id": 10, "u": 0, "v": 12}, {"id": 11, "u": 0, "v": 20}, {"id": 12, "u": 10, "v": 0}]
+    entities = [arc, {"id": 20, "type": "circle", "center": 1, "radius": 12}, {"id": 21, "type": "line", "a": 11, "b": 10}, {"id": 22, "type": "line", "a": 2, "b": 12}]
+    constraints = [
+        {"id": 30, "type": "point_on", "point": 10, "entity": 20, "auto": True},
+        {"id": 31, "type": "point_on", "point": 11, "entity": 1001, "auto": True},
+        {"id": 32, "type": "point_on", "point": 12, "entity": 20, "auto": True},
+        {"id": 33, "type": "vertical", "entity": 21},
+        {"id": 34, "type": "distance", "entity": 21, "value": 8},
+    ]
+    result = sketch.solve(sketch_of(points, entities, constraints), detail=True)
+    assert result["status"] == "ok"
+    at = coords(result)
+    assert math.hypot(*at[11]) == pytest.approx(20, abs=1e-6)  # the line end stays on the arc's circle
+    assert at[2] == pytest.approx((20, 0), abs=1e-6)
+    assert at[11][1] - at[10][1] == pytest.approx(8, abs=1e-6)
+
+
+def test_tangent_to_a_projected_arc_solves():
+    points, arc = _projected_arc(0, math.pi)
+    points += [{"id": 10, "u": 0, "v": 20}, {"id": 11, "u": 15, "v": 20}]
+    entities = [arc, {"id": 21, "type": "line", "a": 10, "b": 11}]
+    constraints = [{"id": 30, "type": "tangent", "entities": [21, 1001]}, {"id": 31, "type": "horizontal", "entity": 21}]
+    assert sketch.solve(sketch_of(points, entities, constraints))["status"] == "ok"
+
+
 def test_face_reference_outline_snaps_and_stays_fixed():
     from pliable.demos import load_demo as demo
     from pliable.measure import measure
