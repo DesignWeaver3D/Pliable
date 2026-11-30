@@ -56,7 +56,7 @@
       #tools button.nofit { color: #9a9ea6; } /* only dimmed: every tool can be chosen, a misfit one waits for its selection */
       #tools.sketching { flex-wrap: wrap; justify-content: center; }
       #tools .rowbreak { flex-basis: 100%; height: 0; }
-      #tools.sketching .rowbreak ~ button { font-size: 11px; padding: 3px 5px; }
+      #tools.sketching .rowbreak ~ button, #tools.sketching .rowbreak ~ .split > button { font-size: 11px; padding: 3px 5px; }
       #tools.sketching { gap: 4px; }
       #tools.sketching button:disabled { opacity: 0.45; }
       #tools.sketching button { padding: 4px 6px; }
@@ -70,14 +70,20 @@
       #tools.sketching.drawnames button.draw .label { display: inline; margin-left: 4px; }
       /* Stacked button style (Settings, Button style): every tool button that shows a name puts a larger icon above it. The name wraps instead of being cut. */
       html.stackedbtns #tools:not(.sketching) button:has(> .tlabel), html.stackedbtns #tools:not(.sketching) button.more,
-      html.stackedbtns #tools.sketching.drawnames button.draw, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ button:not(.caret) {
+      html.stackedbtns #tools.sketching.drawnames button.draw, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ button:not(.caret), html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ .split > button:not(.caret) {
         display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; min-width: 56px; max-width: 96px; padding: 3px 4px; font-size: 10px; line-height: 1.15; white-space: normal; text-align: center; overflow-wrap: anywhere;
       }
       html.stackedbtns #tools:not(.sketching) button:has(> .tlabel) .icon svg, html.stackedbtns #tools:not(.sketching) button.more .icon svg,
-      html.stackedbtns #tools.sketching.drawnames button.draw .icon svg, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ button:not(.caret) .icon svg { width: 26px; height: 26px; }
-      html.stackedbtns #tools:not(.sketching) button:has(> .tlabel) .tlabel, html.stackedbtns #tools.sketching.drawnames button.draw .label, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ button:not(.caret) .clabel { display: block; margin: 2px 0 0; }
+      html.stackedbtns #tools.sketching.drawnames button.draw .icon svg, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ button:not(.caret) .icon svg, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ .split > button:not(.caret) .icon svg { width: 26px; height: 26px; }
+      html.stackedbtns #tools:not(.sketching) button:has(> .tlabel) .tlabel, html.stackedbtns #tools.sketching.drawnames button.draw .label, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ button:not(.caret) .clabel, html.stackedbtns #tools.sketching:not(.nocnames) .rowbreak ~ .split > button:not(.caret) .clabel { display: block; margin: 2px 0 0; }
       html.stackedbtns #tools button.compact .tlabel { display: none !important; }
-      #tools.sketching button.caret { padding: 4px 1px; margin-left: -3px; }
+      /* A split button (a tool and its drop-list caret, made by splitButton in toolstrip.ts): one flex item that never wraps apart, drawn as one rounded rectangle with a thin divider. */
+      #tools .split { display: inline-flex; align-items: stretch; flex: none; }
+      #tools .split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+      #tools .split > button.caret { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 4px 3px; display: inline-flex; align-items: center; }
+      #tools .split:hover > button { background: #353945; }
+      #tools .split > button.active, #tools .split:has(> button.active) > button.caret { border-color: #ff8a1f; }
+      #tools .split > button.active { position: relative; z-index: 1; }
       #tools .none { color: #888; padding: 4px 2px; pointer-events: auto; }
       #busy { position: fixed; top: 44px; left: calc(var(--leftw) + 8px); z-index: 3; display: flex; gap: 8px; align-items: center; background: #23262d; color: #ffb878; border: 1px solid #ff8a1f; border-radius: 4px; padding: 4px 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
       #busy[hidden] { display: none; }

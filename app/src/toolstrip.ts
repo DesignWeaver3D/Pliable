@@ -40,6 +40,14 @@ export interface StripDeps {
   renderChips(): void;
 }
 
+/** A tool button and its drop-list caret as one strip item: a single flex item (the pair never wraps apart) that the stylesheet draws as one split button. */
+function splitButton(button: HTMLButtonElement, caret: HTMLButtonElement): HTMLElement {
+  const pair = document.createElement("span");
+  pair.className = "split";
+  pair.append(button, caret);
+  return pair;
+}
+
 /** Room for the context strip: from the edge of the bodies list to the nav cube group. */
 function stripWidthAvailable(d: StripDeps): { width: number; centre: number } {
   const vw = document.documentElement.clientWidth;
@@ -76,7 +84,7 @@ export function createToolStrip(d: StripDeps) {
   }
 
   /** A stacked slot: the button of the group's last used tool and a caret that opens the list of the group's tools (the pattern of the constraint drop lists). */
-  function groupSlot(group: StripGroup, tool: SketchTool, drawingNames: boolean): HTMLButtonElement[] {
+  function groupSlot(group: StripGroup, tool: SketchTool, drawingNames: boolean): HTMLElement[] {
     const current = group.tools.includes(tool) ? tool : currentOfGroup(group, d.stripLast());
     const button = drawButton(current, group.tools.includes(tool), drawingNames);
     const caret = document.createElement("button");
@@ -89,7 +97,7 @@ export function createToolStrip(d: StripDeps) {
       const picked = await chooseAtCursor({ x: from.left - 8, y: r.bottom - 8 }, group.tools.map((id) => ({ id, label: SKETCH_SHORT_LABELS[id] })), 11);
       if (picked) d.chooseSketchTool(picked.id);
     });
-    return [button, caret];
+    return [splitButton(button, caret)];
   }
 
   function renderSketchStrip() {
@@ -137,7 +145,7 @@ export function createToolStrip(d: StripDeps) {
           const picked = await chooseAtCursor({ x: from.left - 8, y: r.bottom - 8 }, c.menu!, 11);
           if (picked) d.chooseConstraint(picked.label);
         });
-        return [button, caret];
+        return [splitButton(button, caret)];
       }),
     );
   }
