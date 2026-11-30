@@ -19,6 +19,7 @@ import * as Dr from "./sketchdraw.ts";
 import { COLORS } from "./sketchdraw.ts";
 import { defaultArcOptions } from "./sketcharcoptions.ts";
 import { BareAltPress } from "./sketchaltpress.ts";
+import { groupOfTool } from "./sketchstripgroups.ts";
 import { loadSketchOptions, OPTIONS_KEY } from "./sketchoptions.ts";
 import type { OffsetJoin } from "./sketchoffset.ts";
 import { clearOffsetPreview } from "./sketchoffsettool.ts";
@@ -474,6 +475,11 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
 
   setTool(tool: Tool) {
     if (tool !== "select") this.lastDrawTool = tool;
+    const group = groupOfTool(tool);
+    if (group && this.options.stripLast[group.id] !== tool) {
+      this.options.stripLast[group.id] = tool; // the stacked strip slot remembers its last used tool
+      this.saveOptions();
+    }
     if (tool !== "select") usage.record(`sketch_${tool}`.toLowerCase().replace(/[^a-z0-9_]/g, "_"), "start", "other");
     this.trimCandidates.clear();
     if (this.cornerFirst !== null) this.selection = [];

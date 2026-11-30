@@ -12,11 +12,12 @@ export interface SketchToolKey {
 
 export const SKETCH_TOOL_KEYS: SketchToolKey[] = [
   { id: "sketch.tool.line", label: "Sketch: line tool", tools: ["line"], defaults: ["L"] },
-  { id: "sketch.tool.arc", label: "Sketch: arc tools (repeat the key to step through them)", tools: ["arc3", "arc", "arcrad", "arctan", "tanarc"], defaults: ["A"] },
+  { id: "sketch.tool.arc", label: "Sketch: arc tools (arms the last used one; repeat the key to step through them)", tools: ["arc3", "arc", "arctan", "tanarc"], defaults: ["A"] },
 ];
 
-/** The tool a press of the key arms: the first of its tools, or the next one when the current tool is already one of them. */
-export function nextToolForKey(key: SketchToolKey, current: Tool): Tool {
+/** The tool a press of the key arms: the last used one of its tools (else the first), or the next one when the current tool is already one of them. */
+export function nextToolForKey(key: SketchToolKey, current: Tool, last?: Tool): Tool {
   const at = key.tools.indexOf(current);
+  if (at < 0) return last && key.tools.includes(last) ? last : key.tools[0];
   return key.tools[(at + 1) % key.tools.length];
 }

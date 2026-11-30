@@ -21,11 +21,13 @@ export interface SketchOptions {
   drawNames: boolean;
   /** The constraint buttons of the top strip show their name beside the icon; off leaves icons only. */
   constraintNames: boolean;
+  /** The last used tool of each stacked strip slot (group id to tool id): the slot's button arms it. */
+  stripLast: Record<string, string>;
 }
 export const OPTIONS_KEY = "pliable.sketchOptions2";
 
 export function loadSketchOptions(): SketchOptions {
-  const options: SketchOptions = { grid: false, lookAtNew: true, snapGrid: false, major: 10, minor: 2, fade: "subtle", sides: 6, auto: "shape", drawNames: false, constraintNames: true };
+  const options: SketchOptions = { grid: false, lookAtNew: true, snapGrid: false, major: 10, minor: 2, fade: "subtle", sides: 6, auto: "shape", drawNames: false, constraintNames: true, stripLast: {} };
   try {
     const saved = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? "null");
     if (saved) {
@@ -34,6 +36,7 @@ export function loadSketchOptions(): SketchOptions {
       options.snapGrid = saved.snapGrid === true;
       options.drawNames = saved.drawNames === true;
       options.constraintNames = saved.constraintNames !== false;
+      if (saved.stripLast && typeof saved.stripLast === "object") for (const [k, v] of Object.entries(saved.stripLast)) if (typeof v === "string") options.stripLast[k] = v;
       if (Number.isFinite(saved.major) && saved.major > 0) options.major = saved.major;
       if (Number.isFinite(saved.minor) && saved.minor >= 0) options.minor = saved.minor;
       if (["none", "snaps", "shape"].includes(saved.auto)) options.auto = saved.auto;

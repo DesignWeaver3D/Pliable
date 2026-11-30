@@ -28,3 +28,13 @@ test("tool names: drawing names are off and constraint names on by default, and 
     delete globalThis.localStorage;
   }
 });
+
+test("the last used tool of a stacked strip slot is kept, and defaults to none", () => {
+  assert.deepEqual(loadSketchOptions().stripLast, {});
+  globalThis.localStorage = { getItem: () => JSON.stringify({ stripLast: { arc: "arctan" } }) };
+  try {
+    assert.equal(loadSketchOptions().stripLast.arc, "arctan");
+  } finally {
+    delete globalThis.localStorage;
+  }
+});

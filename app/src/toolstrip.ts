@@ -9,6 +9,7 @@ import { groupingFor, pickTools, SECOND_ROW, STRIP_LABELS, TOP_ROW } from "./str
 import { toolTooltip, type ToolInfo } from "./tools.ts";
 import type { Sel } from "./viewport.ts";
 import { onSettingsChange, settings } from "./settings.ts";
+import { currentOfGroup, groupOfTool, type StripGroup, type StripLast } from "./sketchstripgroups.ts";
 import { SKETCH_SHORT_LABELS, SKETCH_TOOLS, type Tool as SketchTool } from "./sketchtypes.ts";
 
 export interface StripDeps {
@@ -21,6 +22,8 @@ export interface StripDeps {
   /** The sketch settings that choose whether the drawing and constraint buttons show their names. */
   sketchNames(): { drawing: boolean; constraints: boolean };
   chooseConstraint(label: string): void;
+  /** The last used tool of each stacked strip slot (the arc slot). */
+  stripLast(): StripLast;
   drawerHidden(): boolean;
   toggleDrawer(open?: boolean, usableOnly?: boolean): void;
   selection(): Sel[];
@@ -53,6 +56,42 @@ const LEFT_RESERVE_PX = 240;
 export function createToolStrip(d: StripDeps) {
   let toolbarKey = "";
 
+  /** One drawing tool button. */
+  function drawButton(id: SketchTool, active: boolean, drawingNames: boolean): HTMLButtonElement {
+    const t = SKETCH_TOOLS.find((x) => x.id === id)!;
+    const button = document.createElement("button");
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = drawingNames ? SKETCH_SHORT_LABELS[t.id] : t.label;
+    button.append(sketchIcon(t.id), label);
+    button.title = `${t.label}: ${t.hint}`;
+    button.className = active ? "draw active" : "draw";
+    button.addEventListener("click", () => d.chooseSketchTool(t.id));
+    return button;
+  }
+
+  /** The group's tool that comes first in the strip's own order: the slot takes its place. */
+  function firstOfGroup(group: StripGroup): SketchTool {
+    return SKETCH_TOOLS.find((t) => group.tools.includes(t.id))!.id;
+  }
+
+  /** A stacked slot: the button of the group's last used tool and a caret that opens the list of the group's tools (the pattern of the constraint drop lists). */
+  function groupSlot(group: StripGroup, tool: SketchTool, drawingNames: boolean): HTMLButtonElement[] {
+    const current = group.tools.includes(tool) ? tool : currentOfGroup(group, d.stripLast());
+    const button = drawButton(current, group.tools.includes(tool), drawingNames);
+    const caret = document.createElement("button");
+    caret.className = "caret";
+    caret.append(uiIcon("caret", 10));
+    caret.title = `${group.tools.map((id) => SKETCH_SHORT_LABELS[id]).join(", ")}`;
+    caret.setAttribute("aria-haspopup", "menu");
+    caret.addEventListener("click", async () => {
+      const [r, from] = [caret.getBoundingClientRect(), button.getBoundingClientRect()];
+      const picked = await chooseAtCursor({ x: from.left - 8, y: r.bottom - 8 }, group.tools.map((id) => ({ id, label: SKETCH_SHORT_LABELS[id] })), 11);
+      if (picked) d.chooseSketchTool(picked.id);
+    });
+    return [button, caret];
+  }
+
   function renderSketchStrip() {
     const room = stripWidthAvailable(d);
     const available = Math.round(room.width);
@@ -60,7 +99,7 @@ export function createToolStrip(d: StripDeps) {
     const tool = d.sketchTool();
     const choices = stripChoices(d.sketchConstraints());
     const names = d.sketchNames();
-    const key = `sketch|${settings.buttonStyle}|${names.drawing}${names.constraints}|${tool}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
+    const key = `sketch|${settings.buttonStyle}|${names.drawing}${names.constraints}|${tool}|${JSON.stringify(d.stripLast())}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
     if (key === toolbarKey) return;
     toolbarKey = key;
     d.toolbar.classList.add("sketching");
@@ -70,16 +109,11 @@ export function createToolStrip(d: StripDeps) {
     d.toolbar.style.width = `${available}px`; // the whole room, so a row fills before the next one starts
     d.toolbar.style.left = `${centre - Math.round(available / 2)}px`;
     d.toolbar.replaceChildren(
-      ...SKETCH_TOOLS.map((t) => {
-        const button = document.createElement("button");
-        const label = document.createElement("span");
-        label.className = "label";
-        label.textContent = names.drawing ? SKETCH_SHORT_LABELS[t.id] : t.label;
-        button.append(sketchIcon(t.id), label);
-        button.title = `${t.label}: ${t.hint}`;
-        button.className = t.id === tool ? "draw active" : "draw";
-        button.addEventListener("click", () => d.chooseSketchTool(t.id));
-        return button;
+      ...SKETCH_TOOLS.flatMap((t) => {
+        if (t.id === "arcrad") return []; // merged into 3P Arc; the tool itself goes in the next change
+        const group = groupOfTool(t.id);
+        if (group) return firstOfGroup(group) === t.id ? groupSlot(group, tool, names.drawing) : [];
+        return [drawButton(t.id, t.id === tool, names.drawing)];
       }),
       // The second row: every constraint and dimension, always available; the title says whether the selection fits (`enabled` is kept for that).
       Object.assign(document.createElement("div"), { className: "rowbreak" }),

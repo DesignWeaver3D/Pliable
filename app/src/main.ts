@@ -25,6 +25,7 @@ import { KeptSketches } from "./keptsketches.ts";
 import { acceptsWithRail } from "./sketchrail.ts";
 import { SKETCH_CONSTRAINT_KEYS } from "./sketchkeys.ts";
 import { SKETCH_TOOL_KEYS, nextToolForKey } from "./sketchtoolkeys.ts";
+import { currentOfGroup, groupOfTool } from "./sketchstripgroups.ts";
 import { deleteAction, isTyping, type RowRef } from "./listdelete.ts";
 import { IS_MAC } from "./platform.ts";
 import { resolvePick } from "./pulldir.ts";
@@ -407,6 +408,7 @@ let currentSketchTool: () => SketchTool = () => "select";
 let chooseSketchTool: (tool: SketchTool) => void = () => { };
 let sketchConstraints: () => { label: string; enabled: boolean }[] = () => [];
 let chooseConstraint: (label: string) => void = () => { };
+let stripLast: () => Record<string, string> = () => ({});
 let sketchNames: () => { drawing: boolean; constraints: boolean } = () => ({ drawing: false, constraints: true });
 
 const { renderToolbar } = createToolStrip({
@@ -417,6 +419,7 @@ const { renderToolbar } = createToolStrip({
   sketchConstraints: () => sketchConstraints(),
   sketchNames: () => sketchNames(),
   chooseConstraint: (label) => chooseConstraint(label),
+  stripLast: () => stripLast(),
   drawerHidden: () => !!drawer.hidden,
   toggleDrawer: (open, usableOnly) => toggleDrawer(open, usableOnly),
   selection: () => app.currentSels,
@@ -854,7 +857,7 @@ const keys = new KeyRouter({
     "history.undo": () => void history("undo"),
     "history.redo": () => void history("redo"),
     "sketch.smartDimension": () => sketch.chooseConstraint("Dimension"),
-    ...Object.fromEntries(SKETCH_TOOL_KEYS.map((k) => [k.id, () => sketch.selectTool(nextToolForKey(k, sketch.activeTool))])),
+    ...Object.fromEntries(SKETCH_TOOL_KEYS.map((k) => [k.id, () => sketch.selectTool(nextToolForKey(k, sketch.activeTool, keyLastTool(k)))])),
     ...Object.fromEntries(SKETCH_CONSTRAINT_KEYS.map((k) => [k.id, () => sketch.chooseConstraint(k.constraint)])),
     ...Object.fromEntries(["sketch.undo", "sketch.redo", "sketch.cancel", "sketch.finish", "sketch.delete"].map((id) => [id, (e: KeyboardEvent) => sketch.onKey(e)])),
   },
@@ -1040,6 +1043,12 @@ const sketch = new SketchMode(
   $("sketchpanel"),
 );
 currentSketchTool = () => sketch.activeTool;
+stripLast = () => sketch.options.stripLast;
+/** The last used tool of the stacked strip slot a tool key belongs to (a key whose tools are not stacked has none). */
+function keyLastTool(k: { tools: SketchTool[] }): SketchTool | undefined {
+  const group = groupOfTool(k.tools[0]);
+  return group ? currentOfGroup(group, sketch.options.stripLast) : undefined;
+}
 chooseSketchTool = (tool) => sketch.selectTool(tool);
 sketchConstraints = () => sketch.constraintChoices();
 chooseConstraint = (label) => sketch.chooseConstraint(label);
