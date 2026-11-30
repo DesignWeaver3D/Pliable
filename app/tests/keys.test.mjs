@@ -74,14 +74,17 @@ test("sketch mode swaps undo and hide for the sketch's own keys and keeps view k
   assert.equal(ran(ev("z", { ctrlKey: true }), sketching), "sketch.undo");
   assert.equal(ran(ev("z", { ctrlKey: true })), "history.undo");
   assert.equal(ran(ev("h"), sketching), "sketch.horizontal"); // hide body is not available in a sketch, so H applies a constraint there
-  assert.equal(ran(ev("c"), sketching), "sketch.coincident");
+  assert.equal(ran(ev("C", { shiftKey: true }), sketching), "sketch.coincident");
+  assert.equal(ran(ev("c"), sketching), "sketch.tool.circle");
+  assert.equal(ran(ev("r"), sketching), "sketch.tool.rectangle");
+  assert.equal(ran(ev("R", { shiftKey: true }), sketching), "sketch.radius");
   assert.equal(ran(ev("p"), sketching), "sketch.parallel");
   assert.equal(ran(ev("v"), sketching), "sketch.vertical");
   assert.equal(ran(ev("P", { shiftKey: true }), sketching), "sketch.perpendicular");
   assert.equal(ran(ev("l"), sketching), "sketch.tool.line");
   assert.equal(ran(ev("a"), sketching), "sketch.tool.arc");
   assert.equal(ran(ev("p")), null);
-  assert.equal(ran(ev("c")), null); // the constraint keys are for sketches only
+  assert.equal(ran(ev("c")), null); // the sketch keys are for sketches only
   assert.equal(ran(ev("1"), sketching), "view.front");
   assert.equal(ran(ev("Delete", { code: "Delete" }), sketching), "sketch.delete");
   assert.equal(ran(ev("Backspace", { code: "Backspace" }), sketching), "sketch.delete");

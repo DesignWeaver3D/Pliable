@@ -40,6 +40,9 @@ export function editInline(mode: SketchMode, id: number, at: { x: number; y: num
     if (e.key === "Escape") {
       e.preventDefault();
       close();
+    } else if (fresh && mode.freshFieldKey?.(e)) {
+      e.preventDefault(); // the key that made this dimension, pressed again, swaps it (Radius <-> Diameter)
+      close();
     } else if (e.key === "Enter") {
       e.preventDefault();
       const value = parseValue(input.value);

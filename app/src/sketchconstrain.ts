@@ -17,20 +17,25 @@ export function constraintChoices(mode: SketchMode): { label: string; enabled: b
   return M.allConstraintOptions(mode.s, mode.selection).map((c) => ({ label: c.option.label, enabled: c.enabled }));
 }
 
+/** A stateful constraint slot (Radius / Diameter) remembers its last used member, like the tool slots, and the strip is redrawn with it. */
+export function rememberSlotChoice(mode: SketchMode, label: string) {
+  const slot = statefulGroupOf(label);
+  if (!slot || mode.options.stripLast[slot.id] === label) return;
+  mode.options.stripLast[slot.id] = label;
+  mode.saveOptions();
+  mode.onToolChange?.();
+}
+
 /** Apply the strip button with this label to the selection. */
 export function chooseConstraint(mode: SketchMode, label: string) {
-  const slot = statefulGroupOf(label);
-  if (slot && mode.options.stripLast[slot.id] !== label) {
-    mode.options.stripLast[slot.id] = label; // the Radius slot remembers its last used constraint, like the tool slots
-    mode.saveOptions();
-    mode.onToolChange?.(); // redraw the strip with the new button
-  }
+  rememberSlotChoice(mode, label);
   const chosen = M.allConstraintOptions(mode.s, mode.selection).find((c) => c.option.label === label);
   if (chosen?.enabled || label === M.SMART_DIMENSION.label) void applyConstraint(mode, chosen?.option ?? M.SMART_DIMENSION); // the smart dimension says what to select when nothing fits
   else if (chosen) mode.host.status(`${label} does not fit the current selection. Needs: ${CONSTRAINT_HELP[label]?.needs ?? "a different selection"}`, "warn");
 }
 
-export async function applyConstraint(mode: SketchMode, chosen: M.ConstraintOption) {
+/** `replacing` is a dimension this one takes the place of (the repeated Radius / Diameter key): it is removed in the same undo step. */
+export async function applyConstraint(mode: SketchMode, chosen: M.ConstraintOption, replacing?: number) {
   let option = chosen;
   if (chosen.choices) {
     // The smart dimension: every fit for the selection; one is applied, several are chosen from a menu at the cursor.
@@ -56,6 +61,7 @@ export async function applyConstraint(mode: SketchMode, chosen: M.ConstraintOpti
   if (built.type === "angle" && built.outside && built.value !== undefined) built.value = Math.round((M.measure(mode.s, { id: 0, ...built }) ?? built.value) * 1000) / 1000;
   pushUndo(mode);
   const before = JSON.stringify(mode.s);
+  if (replacing !== undefined) mode.s.constraints = mode.s.constraints.filter((c) => c.id !== replacing);
   const addedIds = new Set<number>();
   const pointerAt = mode.planeUV({ clientX: mode.lastPointer.x, clientY: mode.lastPointer.y } as PointerEvent);
   for (const one of M.constraintsToAdd(option, mode.s, mode.selection)) {

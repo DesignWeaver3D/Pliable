@@ -8,13 +8,13 @@ export interface SketchConstraintKey {
 }
 
 export const SKETCH_CONSTRAINT_KEYS: SketchConstraintKey[] = [
-  { id: "sketch.coincident", constraint: "Coincident", defaults: ["C"] },
+  { id: "sketch.coincident", constraint: "Coincident", defaults: ["Shift+C"] },
   { id: "sketch.equal", constraint: "Equal", defaults: ["E"] },
   { id: "sketch.symmetric", constraint: "Symmetric", defaults: ["S"] },
   { id: "sketch.horizontal", constraint: "Horizontal", defaults: ["H"] },
   { id: "sketch.tangent", constraint: "Tangent / collinear", defaults: ["T"] },
   { id: "sketch.perpendicular", constraint: "Perpendicular", defaults: ["Shift+P"] },
-  { id: "sketch.radius", constraint: "Radius", defaults: ["R"] },
+  { id: "sketch.radius", constraint: "Radius", defaults: ["Shift+R"] },
   { id: "sketch.parallel", constraint: "Parallel", defaults: ["P"] },
   { id: "sketch.vertical", constraint: "Vertical", defaults: ["V"] },
 ];

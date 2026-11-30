@@ -521,6 +521,8 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
   }
 
   valueField: HTMLElement | null = null;
+  /** Runs a key pressed in the number field of a dimension just made, when it is the key that made it (set by main.ts from the key map); true when it did. */
+  freshFieldKey: ((e: KeyboardEvent) => boolean) | null = null;
 
   async editDimension(id: number) {
     return editDimension(this, id);

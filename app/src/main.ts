@@ -26,6 +26,8 @@ import { acceptsWithRail } from "./sketchrail.ts";
 import { SKETCH_CONSTRAINT_KEYS } from "./sketchkeys.ts";
 import { SKETCH_TOOL_KEYS, nextToolForKey } from "./sketchtoolkeys.ts";
 import { currentOfGroup, groupOfTool } from "./sketchstripgroups.ts";
+import { statefulGroupOf } from "./sketchconstraintgroups.ts";
+import { pressSlotKey } from "./sketchslotkey.ts";
 import { deleteAction, isTyping, type RowRef } from "./listdelete.ts";
 import { IS_MAC } from "./platform.ts";
 import { resolvePick } from "./pulldir.ts";
@@ -858,7 +860,7 @@ const keys = new KeyRouter({
     "history.redo": () => void history("redo"),
     "sketch.smartDimension": () => sketch.chooseConstraint("Dimension"),
     ...Object.fromEntries(SKETCH_TOOL_KEYS.map((k) => [k.id, () => sketch.selectTool(nextToolForKey(k, sketch.activeTool, keyLastTool(k)))])),
-    ...Object.fromEntries(SKETCH_CONSTRAINT_KEYS.map((k) => [k.id, () => sketch.chooseConstraint(k.constraint)])),
+    ...Object.fromEntries(SKETCH_CONSTRAINT_KEYS.map((k) => [k.id, () => (statefulGroupOf(k.constraint) ? void pressSlotKey(sketch, k.constraint) : sketch.chooseConstraint(k.constraint))])),
     ...Object.fromEntries(["sketch.undo", "sketch.redo", "sketch.cancel", "sketch.finish", "sketch.delete"].map((id) => [id, (e: KeyboardEvent) => sketch.onKey(e)])),
   },
   entryActive: () => viewport.dragging || itemDrag.isDragging() || viewport.manipulator.dragging || viewport.pullGizmo.dragging,
@@ -1043,6 +1045,12 @@ const sketch = new SketchMode(
   $("sketchpanel"),
 );
 currentSketchTool = () => sketch.activeTool;
+sketch.freshFieldKey = (e) => {
+  const key = SKETCH_CONSTRAINT_KEYS.find((k) => k.id === keys.keymap.find(e, true)?.id);
+  if (!key || !statefulGroupOf(key.constraint)) return false;
+  void pressSlotKey(sketch, key.constraint);
+  return true;
+};
 stripLast = () => sketch.options.stripLast;
 /** The last used tool of the stacked strip slot a tool key belongs to (a key whose tools are not stacked has none). */
 function keyLastTool(k: { tools: SketchTool[] }): SketchTool | undefined {

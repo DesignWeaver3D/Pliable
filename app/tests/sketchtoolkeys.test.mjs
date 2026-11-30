@@ -19,3 +19,17 @@ test("the line key arms the line tool", () => {
   const line = SKETCH_TOOL_KEYS.find((k) => k.id === "sketch.tool.line");
   assert.equal(nextToolForKey(line, "select"), "line");
 });
+
+test("the circle and rectangle keys arm the last used tool of their slot and step through its tools", () => {
+  const circle = SKETCH_TOOL_KEYS.find((k) => k.id === "sketch.tool.circle");
+  const rect = SKETCH_TOOL_KEYS.find((k) => k.id === "sketch.tool.rectangle");
+  assert.deepEqual(circle.defaults, ["C"]);
+  assert.deepEqual(rect.defaults, ["R"]);
+  assert.deepEqual(circle.tools, ["circle", "circle3", "tancircle"]);
+  assert.deepEqual(rect.tools, ["rectangle", "rectcentre"]);
+  assert.equal(nextToolForKey(circle, "select", "tancircle"), "tancircle");
+  assert.equal(nextToolForKey(circle, "circle"), "circle3");
+  assert.equal(nextToolForKey(circle, "tancircle"), "circle");
+  assert.equal(nextToolForKey(rect, "line", "rectcentre"), "rectcentre");
+  assert.equal(nextToolForKey(rect, "rectcentre"), "rectangle");
+});
