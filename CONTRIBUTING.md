@@ -81,7 +81,8 @@ The aim is that new work lands in small files without a later clean-up pass.
 - **Find controls by their id or their visible name**, never by position on screen. If a control has neither, give it one in the same change.
 - **The sketch on the canvas** is tested through a development-only hook, `window.__pliableTest` (`app/src/testhook.ts`). It reports the sketch's curves and points as data: whether each is construction, selected or hovered, which line layers draw it (with their color and whether they are dashed), and where it is on screen. Tests click and draw with the real mouse at the places it reports (`drawLine`, `clickCurve`, `clickSketch` in `app/uitests/app.ts`) and then check the report; no pictures are compared. The hook only reads what the app holds and drew. Never give it logic of its own or let it change anything, or tests would pass against the hook and not the app. It is not in a release build.
 - **What the hook cannot see:** it checks what the code decided to draw, not the pixels that reached the screen, so a fault in the drawing itself still needs eyes.
-- **Not covered yet:** the 3D view (faces, bodies, drags on the model), and the desktop shell's own parts (menus, quitting, the Save As dialog). Those still need a hand check; say so in the pull request.
+- **The 3D view** is tested the same way (`app/uitests/view3d.spec.ts`): the hook reports the model's faces and selection, and tests click, hover and drag faces with the real mouse at the places it reports (`clickableFaces`, `clickFace`, `dragFace` in `app/uitests/app.ts`).
+- **Not covered here:** the desktop shell's own parts (menus, quitting, the Save As dialog), which have their own tests on macOS (see below); on other systems they still need a hand check, so say so in the pull request.
 
 ## Shell tests (macOS)
 
