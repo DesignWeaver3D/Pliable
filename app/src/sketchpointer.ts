@@ -2,6 +2,7 @@
 import * as M from "./sketchmodel.ts";
 import * as Sn from "./sketchsnap.ts";
 import { cornerClick, cutClick, tangentClick } from "./sketchclicks.ts";
+import { offsetClick, offsetHover } from "./sketchoffsettool.ts";
 import { addTangentArc, tangentStart } from "./sketchtangentarc.ts";
 import { addArcRadius, arcClick } from "./sketcharcoptions.ts";
 import { isFreeCircle, draggedRadius } from "./sketchcircledrag.ts";
@@ -89,8 +90,9 @@ export function onMove(mode: SketchMode, e: PointerEvent) {
     }
     return;
   }
-  if (mode.tool === "select" || mode.tool === "trim" || mode.tool === "extend" || mode.tool === "split" || mode.tool === "fillet" || mode.tool === "chamfer" || mode.tool === "tancircle" || mode.tool === "tanarc") mode.hover = mode.pick(e);
+  if (mode.tool === "select" || mode.tool === "trim" || mode.tool === "extend" || mode.tool === "split" || mode.tool === "fillet" || mode.tool === "chamfer" || mode.tool === "tancircle" || mode.tool === "tanarc" || mode.tool === "offset") mode.hover = mode.pick(e);
   else mode.cursor = mode.snap(e);
+  if (mode.tool === "offset") offsetHover(mode, e);
   renderSketch(mode);
 }
 
@@ -191,6 +193,7 @@ export async function onUp(mode: SketchMode, e: PointerEvent) {
     renderSketch(mode);
     return;
   }
+  if (mode.tool === "offset") return offsetClick(mode, e);
   if (mode.tool === "trim" || mode.tool === "extend" || mode.tool === "split") {
     cutClick(mode, mode.pick(e), mode.planeUV(e));
     renderSketch(mode);

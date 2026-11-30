@@ -20,6 +20,8 @@ import { COLORS } from "./sketchdraw.ts";
 import { defaultArcOptions } from "./sketcharcoptions.ts";
 import { BareAltPress } from "./sketchaltpress.ts";
 import { loadSketchOptions, OPTIONS_KEY } from "./sketchoptions.ts";
+import type { OffsetJoin } from "./sketchoffset.ts";
+import { clearOffsetPreview } from "./sketchoffsettool.ts";
 import { sketchSelectionText } from "./selectedreadout.ts";
 import { type PanelContext } from "./sketchpanelparts.ts";
 import { openSketchSettings } from "./sketchsettings.ts";
@@ -478,6 +480,7 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
     this.cornerFirst = null;
     if (this.tanPicks.length) this.selection = [];
     this.tanPicks = [];
+    clearOffsetPreview(this);
     this.tool = tool;
     this.typed = "";
     this.chain = [];
@@ -557,7 +560,8 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
   draggedDimension: number | null = null;
 
 
-  offset = { distance: 5 };
+  /** The offset distance and corner style kept in the sketch card, and the Offset tool's preview: the outline shown, the pointer position waiting to be previewed, and whether a preview request is in flight. */
+  offset: { distance: number; join: OffsetJoin; preview: [number, number][][]; aim: [number, number] | null; busy: boolean } = { distance: 5, join: "round", preview: [], aim: null, busy: false };
 
   private readonly altPress = new BareAltPress();
 
