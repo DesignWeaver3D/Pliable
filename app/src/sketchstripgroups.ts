@@ -1,4 +1,4 @@
-/** Strip slots that stack several drawing tools behind one button and a drop list (the arc tools today; circles and rectangles can join later by adding a group here).
+/** Strip slots that stack several drawing tools behind one button and a drop list (the arc, rectangle and circle tools).
  *  The slot shows the group's last used tool; imports nothing but the tool ids. */
 import type { Tool } from "./sketchtypes.ts";
 
@@ -8,7 +8,11 @@ export interface StripGroup {
   tools: Tool[];
 }
 
-export const STRIP_GROUPS: StripGroup[] = [{ id: "arc", tools: ["arc3", "arc", "arctan", "tanarc"] }];
+export const STRIP_GROUPS: StripGroup[] = [
+  { id: "arc", tools: ["arc3", "arc", "arctan", "tanarc"] },
+  { id: "rectangle", tools: ["rectangle", "rectcentre"] },
+  { id: "circle", tools: ["circle", "circle3", "tancircle"] },
+];
 
 /** The last used tool of each group (group id to tool id), as saved with the sketch options. */
 export type StripLast = Record<string, string>;

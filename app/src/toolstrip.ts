@@ -22,7 +22,7 @@ export interface StripDeps {
   /** The sketch settings that choose whether the drawing and constraint buttons show their names. */
   sketchNames(): { drawing: boolean; constraints: boolean };
   chooseConstraint(label: string): void;
-  /** The last used tool of each stacked strip slot (the arc slot). */
+  /** The last used tool of each stacked strip slot (arc, rectangle, circle). */
   stripLast(): StripLast;
   drawerHidden(): boolean;
   toggleDrawer(open?: boolean, usableOnly?: boolean): void;
