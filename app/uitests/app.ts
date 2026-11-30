@@ -178,6 +178,8 @@ export async function selectFace(page: Page): Promise<FaceSpot> {
   const [first] = await clickableFaces(page);
   await clickFace(page, first);
   await expect(page.getByRole("button", { name: "Align face" })).toBeVisible();
+  // Selecting a face brings up the see-through tip at the bottom of the view, which can cover the face and take the press meant for it; closing it keeps it closed.
+  await page.getByRole("button", { name: "Got it" }).click({ timeout: 3000 }).catch(() => undefined);
   const now = await clickableFaces(page);
   const still = now.find((f) => f.id === first.id);
   if (still) return still;
