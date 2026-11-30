@@ -202,11 +202,19 @@ export async function emptySpot(page: Page): Promise<Spot> {
   return spot;
 }
 
-/** Press on a face and drag `pixels` along its outward normal as it appears on screen (a pull), in small steps like a hand. */
+/** Press on a face and drag `pixels` along its outward normal as it appears on screen (a pull), in small steps like a hand. The button is released only once
+ *  the page shows the drag's distance label: on a slow runner the whole press, move and release can happen before the page has handled the moves, and then it
+ *  sees a click, not a drag. */
 export async function dragFace(page: Page, face: FaceSpot, pixels: number): Promise<void> {
   const length = Math.hypot(face.normal.x, face.normal.y);
+  const end = { x: face.at.x + (face.normal.x / length) * pixels, y: face.at.y + (face.normal.y / length) * pixels };
   await page.mouse.move(face.at.x, face.at.y);
   await page.mouse.down();
-  await page.mouse.move(face.at.x + (face.normal.x / length) * pixels, face.at.y + (face.normal.y / length) * pixels, { steps: 10 });
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  let nudge = 0;
+  await expect(async () => {
+    await page.mouse.move(end.x + (nudge++ % 2), end.y); // another move in case the page missed the first ones
+    await expect(page.locator("#dim")).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
   await page.mouse.up();
 }
