@@ -6,6 +6,8 @@ import { onKey } from "../src/sketchkeydown.ts";
 import { changeConstraints, chooseConstraint, constraintChoices } from "../src/sketchconstrain.ts";
 import { applyTyped, typedLabels } from "../src/sketchtypedapply.ts";
 import { applyEdit } from "../src/sketchtransform.ts";
+import * as B from "../src/sketchbuilders.ts";
+import { placeClick } from "../src/sketchpointer.ts";
 
 // A stand-in for the sketch mode. `active` reads true only once per `arm()`: the key handler checks it at its start,
 // and the redraw that follows then finds the mode inactive and draws nothing (the real redraw needs a 3D view).
@@ -281,4 +283,67 @@ test("a typed 3P Arc radius below half the chord is refused with a message and p
   assert.match(mode.statuses[0].text, /smaller than half the distance/);
   assert.equal(mode.s.entities.length, before);
   assert.equal(mode.typed, "");
+});
+
+// The real typed path of 3P Arc (applyTyped, placeClick, the arc builder) with a solver stand-in that accepts a sketch only when every radius dimension matches its arc.
+function arcRadiusMode(typed, cursor) {
+  const mode = context({
+    tool: "arc3",
+    chain: [{ u: -3, v: 0 }, { u: 3, v: 0 }],
+    cursor,
+    typed,
+    sidesOf: () => 0,
+    pushUndo() {},
+    resolve() { return mode.solver.resolve(); },
+    pointFor(snap) {
+      if (snap.id !== undefined) return snap.id;
+      const id = 100 + mode.s.points.length + mode.s.entities.length + mode.s.constraints.length;
+      mode.s.points.push({ id, u: snap.u, v: snap.v });
+      snap.id = id;
+      return id;
+    },
+    status(text, error) { mode.statuses.push({ text, level: error }); },
+    addArcThrough(a, t, e) { B.addArcThrough(mode, a, t, e); },
+  });
+  mode.s.points = [];
+  mode.s.entities = [];
+  mode.solver = {
+    async resolve() {
+      mode.solves++;
+      const at = (id) => mode.s.points.find((p) => p.id === id);
+      return mode.s.constraints.every((c) => {
+        if (c.type !== "radius") return true;
+        const arc = mode.s.entities.find((x) => x.id === c.entity);
+        const [ce, st] = [at(arc.center), at(arc.start)];
+        return Math.abs(Math.hypot(st.u - ce.u, st.v - ce.v) - c.value) < 1e-6;
+      });
+    },
+  };
+  Object.defineProperty(mode, "active", { get: () => mode.tools.length === 0, configurable: true }); // active until the shape is done (the redraw after it needs the 3D view)
+  return mode;
+}
+
+test("a typed 3P Arc radius makes the arc with its radius kept as a driving dimension the solver accepts, and nothing else", async () => {
+  for (const cursor of [{ u: 0, v: 1 }, { u: 0, v: 9 }, { u: 0, v: -1 }]) {
+    const mode = arcRadiusMode("5", cursor);
+    await applyTyped(mode);
+    const arcs = mode.s.entities.filter((x) => x.type === "arc");
+    assert.equal(arcs.length, 1);
+    assert.equal(mode.s.entities.length, 1);
+    assert.equal(mode.s.points.length, 3); // the two ends and the center, no through point
+    assert.equal(mode.s.constraints.length, 1);
+    const [c] = mode.s.constraints;
+    assert.deepEqual([c.type, c.entity, c.value, c.auto], ["radius", arcs[0].id, 5, undefined]);
+    assert.equal(await mode.solver.resolve(), true);
+    assert.equal(mode.statuses.length, 0);
+    assert.equal(mode.tools.at(-1), "select");
+  }
+});
+
+test("the plain third click of 3P Arc makes only the three-point arc: no dimension and no extra point", () => {
+  const mode = arcRadiusMode("", { u: 0, v: 1 });
+  placeClick(mode, { u: 0, v: 1 });
+  assert.equal(mode.s.entities.filter((x) => x.type === "arc").length, 1);
+  assert.equal(mode.s.points.length, 3);
+  assert.deepEqual(mode.s.constraints, []);
 });
