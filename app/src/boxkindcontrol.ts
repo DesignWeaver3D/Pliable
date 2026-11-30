@@ -29,7 +29,7 @@ export function installBoxKindControl(button: HTMLButtonElement) {
   button.append(uiIcon("boxselect", 18), caption, name, uiIcon("caret", 10));
   button.addEventListener("click", async () => {
     const r = button.getBoundingClientRect();
-    const picked = await chooseAtCursor({ x: r.left - 8, y: r.bottom - 8 }, BOX_KIND_OPTIONS.map((o) => ({ ...o, label: `${o.value === settings.boxKind ? "✓ " : "   "}${o.label}` })), 12);
+    const picked = await chooseAtCursor({ x: r.left - 8, y: r.bottom - 8 }, BOX_KIND_OPTIONS.map((o) => ({ ...o, label: `${o.value === settings.boxKind ? "✓ " : "   "}${o.label}` })), 12, r.right);
     if (picked) updateSettings({ boxKind: picked.value });
   });
   show();

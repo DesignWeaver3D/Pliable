@@ -1,5 +1,5 @@
 /** A small menu next to the cursor for choosing among several fits (the smart dimension). Closes on a choice, Escape or a click elsewhere. */
-export function chooseAtCursor<T extends { label: string }>(at: { x: number; y: number }, items: T[], fontPx = 13): Promise<T | null> {
+export function chooseAtCursor<T extends { label: string }>(at: { x: number; y: number }, items: T[], fontPx = 13, rightEdge?: number): Promise<T | null> {
   return new Promise((resolve) => {
     const menu = document.createElement("div");
     menu.setAttribute("role", "menu");
@@ -31,7 +31,8 @@ export function chooseAtCursor<T extends { label: string }>(at: { x: number; y: 
     }
     document.body.append(menu);
     const r = menu.getBoundingClientRect(); // keep it on screen
-    if (r.right > window.innerWidth) menu.style.left = `${Math.max(0, window.innerWidth - r.width - 4)}px`;
+    if (rightEdge !== undefined) menu.style.left = `${Math.max(0, Math.round(rightEdge - r.width))}px`; // right side flush with the control that opened it
+    else if (r.right > window.innerWidth) menu.style.left = `${Math.max(0, window.innerWidth - r.width - 4)}px`;
     if (r.bottom > window.innerHeight) menu.style.top = `${Math.max(0, window.innerHeight - r.height - 4)}px`;
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("keydown", key, true);
