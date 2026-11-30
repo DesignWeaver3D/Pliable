@@ -1,7 +1,7 @@
 /** The names the sketch tools share: the tool ids and their strip entries, what the sketch asks of the app around it, a snapped click, and a point drag. Imports no sketch module, so any of them may import this one. */
 import type { MeshData } from "./client.ts";
 
-export type Tool = "select" | "line" | "rectangle" | "rectcentre" | "circle" | "circle3" | "arc" | "arc3" | "arctan" | "arcrad" | "tancircle" | "tanarc" | "slot" | "point" | "polygon" | "ellipse" | "ellarc" | "spline" | "trim" | "extend" | "split" | "fillet" | "chamfer" | "offset" | "triangle" | "pentagon" | "hexagon" | "octagon";
+export type Tool = "select" | "line" | "rectangle" | "rectcentre" | "circle" | "circle3" | "arc" | "arc3" | "arctan" | "tancircle" | "tanarc" | "slot" | "point" | "polygon" | "ellipse" | "ellarc" | "spline" | "trim" | "extend" | "split" | "fillet" | "chamfer" | "offset" | "triangle" | "pentagon" | "hexagon" | "octagon";
 
 export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: "select", label: "Select", hint: "Click to select, drag points, Delete removes" },
@@ -12,7 +12,6 @@ export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
   { id: "circle3", label: "Circle by 3 points", hint: "Click three points the circle passes through" },
   { id: "arc", label: "Arc", hint: "Click the center, the start, then the end; the arc runs the way the pointer moves from the start" },
   { id: "arc3", label: "Arc by 3 points", hint: "Click the start, the end, then a point the arc passes through" },
-  { id: "arcrad", label: "Arc by ends and radius", hint: "Set the radius in the sketch card, click the start and the end, then a point on the side the arc bulges to; of the arcs of that radius the one nearest the pointer is made" },
   { id: "tancircle", label: "Circle tangent to curves", hint: "Pick three lines, arcs or circles to touch (the circle nearest your last click is made), or two and then click empty space for a circle of the radius in the sketch card" },
   { id: "tanarc", label: "Arc tangent to curves", hint: "Pick two lines, arcs or circles, then click where the arc goes; its radius is set in the sketch card" },
   { id: "arctan", label: "Tangent arc", hint: "Click the end of a line or arc (or the curve itself), then the end of the new arc, which leaves the curve tangentially" },
@@ -32,7 +31,7 @@ export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
 
 /** The short name shown under a drawing tool's icon when "Show drawing tool names" is on (one or two short words). */
 export const SKETCH_SHORT_LABELS: Record<Tool, string> = {
-  select: "Select", line: "Line", rectangle: "Rectangle", rectcentre: "Center Rectangle", circle: "Circle", circle3: "3P Circle", arc: "Arc by Center", arc3: "3P Arc", arcrad: "Arc Radius",
+  select: "Select", line: "Line", rectangle: "Rectangle", rectcentre: "Center Rectangle", circle: "Circle", circle3: "3P Circle", arc: "Arc by Center", arc3: "3P Arc",
   tancircle: "Tan Circle", tanarc: "Tan Arc, 2 Curves", arctan: "Tan Arc", slot: "Slot", point: "Point", ellipse: "Ellipse", ellarc: "Ellipse Arc", spline: "Spline", trim: "Trim", split: "Split",
   fillet: "Fillet", chamfer: "Chamfer", offset: "Offset", extend: "Extend", polygon: "Polygon", triangle: "Triangle", pentagon: "Pentagon", hexagon: "Hexagon", octagon: "Octagon",
 };

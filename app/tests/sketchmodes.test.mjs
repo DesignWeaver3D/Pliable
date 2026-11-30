@@ -272,3 +272,13 @@ test("typed text that is not a positive size says so and places nothing", async 
   assert.deepEqual(mode.statuses[0], { text: "That is not a positive size", level: true });
   assert.equal(mode.typed, "");
 });
+
+test("a typed 3P Arc radius below half the chord is refused with a message and places nothing", async () => {
+  const mode = context({ tool: "arc3", chain: [{ u: -3, v: 0 }, { u: 3, v: 0 }], cursor: { u: 0, v: 1 }, typed: "2", sidesOf: () => 0 });
+  const before = mode.s.entities.length;
+  await applyTyped(mode);
+  assert.equal(mode.statuses[0].level, true);
+  assert.match(mode.statuses[0].text, /smaller than half the distance/);
+  assert.equal(mode.s.entities.length, before);
+  assert.equal(mode.typed, "");
+});

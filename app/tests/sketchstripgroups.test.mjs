@@ -13,5 +13,5 @@ test("the arc slot stacks the four arc tools and defaults to 3P Arc", () => {
 
 test("the slot's current tool is the last used one, ignoring a stale id", () => {
   assert.equal(currentOfGroup(arc, { arc: "tanarc" }), "tanarc");
-  assert.equal(currentOfGroup(arc, { arc: "arcrad" }), "arc3");
+  assert.equal(currentOfGroup(arc, { arc: "line" }), "arc3");
 });

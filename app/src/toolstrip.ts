@@ -110,7 +110,6 @@ export function createToolStrip(d: StripDeps) {
     d.toolbar.style.left = `${centre - Math.round(available / 2)}px`;
     d.toolbar.replaceChildren(
       ...SKETCH_TOOLS.flatMap((t) => {
-        if (t.id === "arcrad") return []; // merged into 3P Arc; the tool itself goes in the next change
         const group = groupOfTool(t.id);
         if (group) return firstOfGroup(group) === t.id ? groupSlot(group, tool, names.drawing) : [];
         return [drawButton(t.id, t.id === tool, names.drawing)];

@@ -1,11 +1,7 @@
-/** The arc tools that take numbers from the sketch card: the center Arc's start angle and sweep, and the radius of "Arc by ends and radius"
- *  (two end points, a radius, and the pointer choosing which of the four arcs of that radius is meant). No DOM. */
+/** The arc tools that take numbers: the center Arc's start angle and sweep from the sketch card, the radius of Tan Circle and Tan Arc, 2 Curves, and
+ *  the arc of a typed radius between two end points of 3P Arc (the pointer choosing which of the four arcs of that radius is meant). No DOM. */
 import { turnCounterclockwise } from "./anglemath.ts";
-import * as M from "./sketchmodel.ts";
-import { leaderAngle } from "./sketchleaderangle.ts";
-import type { BuilderContext } from "./sketchbuilders.ts";
 import type { Snap } from "./sketchtypes.ts";
-import { arcBetween } from "./sketchshapes.ts";
 import type { UV } from "./sketchshapes.ts";
 
 /** Numbers kept in the sketch card; null leaves the choice to the pointer. Angles are degrees counterclockwise from the sketch's horizontal axis. */
@@ -68,21 +64,3 @@ export function arcByRadius(s: UV, e: UV, radius: number, pointer: UV): RadiusAr
   return best;
 }
 
-export function radiusArcPoints(arc: RadiusArc, count = 48): [number, number][] {
-  return arcBetween(arc.centre, arc.from, arc.to, count);
-}
-
-/** The arc between the first two clicks with the card's radius; `side` is the third click. The radius is kept as a dimension. */
-export function addArcRadius(ctx: BuilderContext, start: Snap, end: Snap, side: Snap, radius: number) {
-  if (!(radius > 0)) return ctx.status("Type a radius above zero in the sketch card", true);
-  const arc = arcByRadius(start, end, radius, side);
-  if (!arc) return ctx.status("The radius is smaller than half the distance between the two end points, so no arc fits", true);
-  ctx.pushUndo();
-  const [a, b] = [ctx.pointFor(start), ctx.pointFor(end)];
-  const centre = ctx.pointFor({ u: arc.centre.u, v: arc.centre.v } as Snap);
-  const id = M.nextId(ctx.s);
-  const first = arc.from === start;
-  ctx.s.entities.push({ id, type: "arc", center: centre, start: first ? a : b, end: first ? b : a });
-  ctx.s.constraints.push({ id: M.nextId(ctx.s), type: "radius", entity: id, value: radius, angle: leaderAngle(ctx.s, id, "radius", side) });
-  ctx.resolve();
-}

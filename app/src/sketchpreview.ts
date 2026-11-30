@@ -7,7 +7,7 @@ import * as M from "./sketchmodel.ts";
 import * as Ell from "./sketchellipse.ts";
 import * as Sh from "./sketchshapes.ts";
 import type { Snap, Tool } from "./sketchtypes.ts";
-import { arcByRadius, arcClick, radiusArcPoints, type ArcOptions } from "./sketcharcoptions.ts";
+import { arcClick, type ArcOptions } from "./sketcharcoptions.ts";
 import { tangentArcFor, tangentArcPoints } from "./sketchtangentarc.ts";
 import { typedLabels, typedTag } from "./sketchtyped.ts";
 import { typedDimensions, typedPoint } from "./sketchtypeddims.ts";
@@ -39,7 +39,7 @@ export function liveDimensions(ctx: PreviewContext): Dimension[] {
   }
   if (ctx.tool === "line") return tag((a.u + c.u) / 2, (a.v + c.v) / 2, `${n(Math.hypot(du, dv))} at ${n((Math.atan2(dv, du) * 180) / Math.PI)}°`);
   // Rectangles, circles and polygons show their current sizes as real reference dimensions (gray, in parentheses).
-  if (ctx.tool === "rectangle" || ctx.tool === "rectcentre" || ctx.tool === "circle" || ctx.sidesOf(ctx.tool)) return typedDimensions(ctx, true);
+  if (ctx.tool === "rectangle" || ctx.tool === "rectcentre" || ctx.tool === "circle" || ctx.sidesOf(ctx.tool) || (ctx.tool === "arc3" && ctx.chain.length === 2)) return typedDimensions(ctx, true);
   return [];
 }
 
@@ -91,12 +91,6 @@ function pendingBase(ctx: PreviewContext): [number, number][][] {
     let sweep = Ell.ellipseSweepToward(from, Ell.ellipseAngle(f, c.u, c.v)); // follows the pointer: clockwise or counterclockwise from the start
     if (ctx.typed) sweep = positiveSweep(sweep); // a typed sweep is always counterclockwise
     return [Ell.ellipseArcPoints(f, from, sweep, 48)];
-  }
-  if (ctx.tool === "arcrad") {
-    const second = ctx.chain[1];
-    if (!second) return [[[first.u, first.v], [c.u, c.v]]];
-    const arc = arcByRadius(first, second, ctx.arcOptions?.radius ?? 0, c);
-    return [arc ? radiusArcPoints(arc) : [[first.u, first.v], [second.u, second.v]]];
   }
   if (ctx.tool === "arctan") {
     const arc = tangentArcFor(ctx.s, first, c);

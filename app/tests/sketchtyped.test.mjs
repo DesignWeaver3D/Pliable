@@ -102,3 +102,16 @@ test("typed sizes can be formulas, and each must come out positive", () => {
   assert.equal(parseTyped("4-10"), null);
   assert.equal(parseTyped("2*"), null);
 });
+
+test("3P Arc takes a typed radius only once both ends are placed, and the pointer picks the arc", () => {
+  assert.deepEqual(typedLabels("arc3", 0, false), []);
+  assert.deepEqual(typedLabels("arc3", 1, false), []);
+  assert.deepEqual(typedLabels("arc3", 2, false), ["radius"]);
+  const ends = [{ u: -3, v: 0 }, { u: 3, v: 0 }];
+  // Radius 5: the through point is the middle of the arc nearest the pointer (shallow arc bulging up has its top at height 1).
+  const [shallow] = typedTargets("arc3", ends, { u: 0, v: 0.5 }, [5]);
+  assert.ok(Math.abs(shallow.u) < 1e-9 && Math.abs(shallow.v - 1) < 1e-9);
+  const [big] = typedTargets("arc3", ends, { u: 0, v: 8 }, [5]);
+  assert.ok(Math.abs(big.u) < 1e-9 && Math.abs(big.v - 9) < 1e-9);
+  assert.deepEqual(typedTargets("arc3", ends, { u: 0, v: 1 }, [2]), []); // below half the chord: no arc
+});

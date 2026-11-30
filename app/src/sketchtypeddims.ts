@@ -4,7 +4,8 @@ import { positiveSweep, turnShortWay } from "./anglemath.ts";
 import type { Dimension } from "./dimensions.ts";
 import * as M from "./sketchmodel.ts";
 import { typedLabels, typedTargets } from "./sketchtyped.ts";
-import { arcSamples, mirror } from "./sketchshapes.ts";
+import { arcByRadius } from "./sketcharcoptions.ts";
+import { arcSamples, circumcircle, mirror } from "./sketchshapes.ts";
 import type { UV } from "./sketchshapes.ts";
 import type { PreviewContext } from "./sketchpreview.ts";
 import { showNumber } from "./precision.ts";
@@ -59,6 +60,11 @@ export function typedDimensions(ctx: PreviewContext, live = false): Dimension[] 
     const sideV = Math.sign(target.v - corner.v) || 1;
     linear(0, corner, { u: target.u, v: corner.v }, [0, -sideV]);
     linear(1, { u: target.u, v: corner.v }, target, [sideU, 0]);
+  } else if (ctx.tool === "arc3") {
+    // A typed radius, or (live) the radius of the arc through the pointer, drawn as a radius leader to the arc.
+    const [a, b] = [ctx.chain[0], ctx.chain[1]];
+    const centre = live ? circumcircle(a, b, c) : arcByRadius(a, b, numbers[0], c)?.centre;
+    if (centre) radius(0, centre, target);
   } else if (ctx.tool === "circle") {
     // The typed number is the diameter: the line runs across the circle and the leader leaves from its far end.
     out.push({ kind: "diameter", text: shown(0, 2 * Math.hypot(target.u - first.u, target.v - first.v), "Ø"), points: [world(mirror(first, target)), world(target)], selected: 0 === active });

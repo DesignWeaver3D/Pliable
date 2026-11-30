@@ -2,10 +2,12 @@
 import * as M from "./sketchmodel.ts";
 import * as T from "./sketchtyped.ts";
 import { leaderAngle } from "./sketchleaderangle.ts";
+import { arcByRadius } from "./sketcharcoptions.ts";
 import { placeClick } from "./sketchpointer.ts";
 import { resolveSketch } from "./sketchrefresh.ts";
 import { renderSketch } from "./sketchrender.ts";
-import type { SketchMode } from "./sketch.ts";
+import type { SketchMode } from "./sketch.ts";
+
 
 /** The numbers the current drawing tool takes at this stage (empty when it takes none): typing starts an entry. */
 export function typedLabels(mode: SketchMode): string[] {
@@ -18,6 +20,9 @@ export async function applyTyped(mode: SketchMode) {
   mode.typed = "";
   if (!numbers) return mode.host.status("That is not a positive size", true);
   const tool = mode.tool; // placing the last point can leave the tool
+  if (tool === "arc3" && mode.chain.length === 2 && !arcByRadius(mode.chain[0], mode.chain[1], numbers[0], mode.cursor ?? mode.chain[1])) {
+    return mode.host.status("The radius is smaller than half the distance between the two end points, so no arc fits", true);
+  }
   const [w, h] = [numbers[0], numbers[1] ?? numbers[0]];
   const before = mode.s.entities.length;
   const pointer = mode.cursor; // placing the last point clears the cursor
@@ -31,6 +36,7 @@ export async function applyTyped(mode: SketchMode) {
   const plain = !made.some((x) => x.type === "arc"); // a rounded rectangle's sides are not its overall size
   let dimensions: Omit<M.SketchConstraint, "id">[] = [];
   if (tool === "line" && made[0]?.type === "line") dimensions = [{ type: "distance", entity: made[0].id, value: w }];
+  else if (tool === "arc3" && made[0]?.type === "arc") dimensions = [{ type: "radius", entity: made[0].id, value: w, angle: leaderAngle(mode.s, made[0].id, "radius", pointer) }];
   else if (tool === "circle" && made[0]?.type === "circle") dimensions = [{ type: "diameter", entity: made[0].id, value: w, angle: leaderAngle(mode.s, made[0].id, "diameter", pointer) }];
   else if ((tool === "rectangle" || tool === "rectcentre") && plain && made.length >= 2) {
     dimensions = [{ type: "distance", entity: made[0].id, value: w }, { type: "distance", entity: made[1].id, value: h }];

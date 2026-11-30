@@ -4,6 +4,8 @@ import type { Tool } from "./sketchtypes.ts";
 import type { UV } from "./sketchshapes.ts";
 import { decimalChar } from "./numberformat.ts";
 import { parseExpression } from "./formula.ts";
+import { turnCounterclockwise } from "./anglemath.ts";
+import { arcByRadius } from "./sketcharcoptions.ts";
 
 /** The numbers the tool takes at this stage of drawing (`chainLength` points placed so far), as short names; empty when the tool takes none. */
 export function typedLabels(tool: Tool, chainLength: number, polygon: boolean): string[] {
@@ -16,6 +18,7 @@ export function typedLabels(tool: Tool, chainLength: number, polygon: boolean): 
   if (tool === "slot") return first ? ["length", "width"] : second ? ["width"] : [];
   if (tool === "ellipse") return first ? ["major width", "minor width"] : second ? ["minor width"] : [];
   if (tool === "ellarc") return first ? ["major width", "minor width", "sweep degrees"] : second ? ["minor width", "sweep degrees"] : chainLength >= 3 ? ["sweep degrees"] : [];
+  if (tool === "arc3") return second ? ["radius"] : []; // after both ends are placed a typed radius replaces the through-point click
   if (tool === "arc") return first ? ["radius", "sweep degrees"] : second ? ["sweep degrees"] : [];
   return [];
 }
@@ -104,6 +107,14 @@ export function typedTargets(tool: Tool, chain: UV[], cursor: UV | null, numbers
     if (chain.length === 2) return [turned(first, chain[1], w)];
     const start = along(first, w);
     return h === undefined ? [start] : [start, turned(first, start, h)];
+  }
+  if (tool === "arc3") {
+    // The typed radius picks among the four arcs of that radius by the pointer (as the third click would); the arc is placed as the click on its middle.
+    const arc = arcByRadius(chain[0], chain[1], w, toward);
+    if (!arc) return [];
+    const from = Math.atan2(arc.from.v - arc.centre.v, arc.from.u - arc.centre.u);
+    const half = turnCounterclockwise(Math.atan2(arc.to.v - arc.centre.v, arc.to.u - arc.centre.u) - from) / 2;
+    return [{ u: arc.centre.u + w * Math.cos(from + half), v: arc.centre.v + w * Math.sin(from + half) }];
   }
   if (tool === "circle") return [along(last, w / 2)]; // the typed number is the diameter
   return [along(last, w)];

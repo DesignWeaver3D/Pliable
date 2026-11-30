@@ -4,14 +4,15 @@ import * as Sn from "./sketchsnap.ts";
 import { cornerClick, cutClick, tangentClick } from "./sketchclicks.ts";
 import { offsetClick, offsetHover } from "./sketchoffsettool.ts";
 import { addTangentArc, tangentStart } from "./sketchtangentarc.ts";
-import { addArcRadius, arcClick } from "./sketcharcoptions.ts";
+import { arcClick } from "./sketcharcoptions.ts";
 import { isFreeCircle, draggedRadius } from "./sketchcircledrag.ts";
 import type { Snap } from "./sketchtypes.ts";
 import { pushUndo } from "./sketchundo.ts";
 import { pickToProject } from "./sketchproject.ts";
 import { resolveSketch } from "./sketchrefresh.ts";
 import { renderSketch } from "./sketchrender.ts";
-import type { SketchMode } from "./sketch.ts";
+import type { SketchMode } from "./sketch.ts";
+
 
 const DRAG_START_PX = 3;
 
@@ -253,9 +254,6 @@ export function placeClick(mode: SketchMode, snap: Snap) {
     shapeDone(mode);
   } else if (mode.tool === "arc3" && mode.chain.length === 3) {
     mode.addArcThrough(mode.chain[0], mode.chain[2], mode.chain[1]); // clicked start, end, then the point it passes through
-    shapeDone(mode);
-  } else if (mode.tool === "arcrad" && mode.chain.length === 3) {
-    addArcRadius(mode, mode.chain[0], mode.chain[1], mode.chain[2], mode.arcOptions.radius);
     shapeDone(mode);
   } else if (mode.tool === "arctan" && mode.chain.length === 2) {
     addTangentArc(mode, mode.chain[0], mode.chain[1]);

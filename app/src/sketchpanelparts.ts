@@ -82,7 +82,7 @@ export function buildToolOptions(ctx: PanelContext): HTMLElement {
     field("Start angle ", "Start angle in degrees counterclockwise from the horizontal axis; blank follows the pointer", () => ctx.arcOptions.startAngle, (n) => (ctx.arcOptions.startAngle = n));
     field("Sweep ", "Sweep in degrees, counterclockwise (above 0, below 360); blank follows the pointer", () => ctx.arcOptions.sweep, (n) => (ctx.arcOptions.sweep = n !== null && n > 0 && n < 360 ? n : null));
   }
-  if (ctx.tool === "arcrad" || ctx.tool === "tancircle" || ctx.tool === "tanarc") {
+  if (ctx.tool === "tancircle" || ctx.tool === "tanarc") {
     const size = document.createElement("input");
     numericField(size);
     size.value = fieldText(ctx.arcOptions.radius);

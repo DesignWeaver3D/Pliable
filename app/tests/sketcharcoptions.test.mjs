@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { context } from "./helpers_context.mjs";
-import { addArcRadius, arcByRadius, arcClick, defaultArcOptions } from "../src/sketcharcoptions.ts";
+import { arcByRadius, arcClick, defaultArcOptions } from "../src/sketcharcoptions.ts";
 import { addArc } from "../src/sketchbuilders.ts";
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
@@ -38,20 +38,4 @@ test("the pointer picks which of the four arcs of the radius is made", () => {
   const down = arcByRadius(s, e, 5, { u: 0, v: -1 });
   assert.deepEqual([down.centre.u, down.centre.v], [0, 4]);
   assert.equal(arcByRadius(s, e, 2, { u: 0, v: 1 }), null);
-});
-
-test("Arc by ends and radius makes a counterclockwise arc between the clicked points and keeps the radius as a dimension", () => {
-  const ctx = context();
-  const a = { u: -3, v: 0 };
-  const b = { u: 3, v: 0 };
-  addArcRadius(ctx, a, b, { u: 0, v: -1 }, 5); // bulging down, shallow: center above, runs left to right counterclockwise
-  const arc = ctx.s.entities[0];
-  assert.equal(ctx.s.points.find((p) => p.id === arc.start).u, -3);
-  assert.equal(ctx.s.points.find((p) => p.id === arc.end).u, 3);
-  assert.deepEqual(ctx.s.constraints.map((c) => [c.type, c.value]), [["radius", 5]]);
-  assert.equal(ctx.s.constraints[0].auto, undefined);
-  const tooSmall = context();
-  addArcRadius(tooSmall, a, b, { u: 0, v: 1 }, 2);
-  assert.equal(tooSmall.s.entities.length, 0);
-  assert.equal(tooSmall.messages.length, 1);
 });
