@@ -39,3 +39,17 @@ test("the Radius slot shows the last used of Radius and Diameter and lists both"
   assert.equal(row.map((c) => c.label)[1], "Diameter"); // the slot keeps its place
   assert.equal(stripChoices(all, { radius: "Bogus" })[1].label, "Radius"); // a stale choice is ignored
 });
+
+test("Point on is no row button: Coincident takes a point and a curve as well as two points", () => {
+  const withPoint = { ...s, points: [...s.points, { id: 3, u: 2, v: 2 }, { id: 4, u: 3, v: 3 }] };
+  const row = stripChoices(all).map((c) => c.label);
+  assert.ok(!row.includes("Point on"));
+  assert.ok(all.some((c) => c.label === "Point on")); // still a constraint option
+  const coincident = (sel) => allConstraintOptions(withPoint, sel).find((c) => c.option.label === "Coincident");
+  const pointLine = coincident([{ kind: "point", id: 3 }, { kind: "entity", id: 10 }]);
+  assert.equal(pointLine.enabled, true);
+  assert.equal(pointLine.option.build(withPoint, [{ kind: "point", id: 3 }, { kind: "entity", id: 10 }]).type, "point_on");
+  const twoPoints = [{ kind: "point", id: 3 }, { kind: "point", id: 4 }];
+  assert.equal(coincident(twoPoints).option.build(withPoint, twoPoints).type, "coincident");
+  assert.equal(coincident([{ kind: "entity", id: 10 }]).enabled, false);
+});

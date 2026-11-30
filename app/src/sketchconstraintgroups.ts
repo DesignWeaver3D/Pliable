@@ -17,6 +17,9 @@ export const statefulGroupOf = (label: string) => STATEFUL_CONSTRAINT_GROUPS.fin
 /** The order of the constraint row, the one place it is defined (a slot stands where its first member is listed; anything not listed follows). */
 export const CONSTRAINT_ROW_ORDER = ["Dimension", "Radius", "Angle", "Equal", "Coincident", "Tangent / collinear", "Symmetric", "Parallel", "Perpendicular", "Horizontal / vertical", "Midpoint", "Fixed", "Lock"];
 
+/** Options that are no row button: Coincident is the smart button for them (two points are joined, a point and a curve become a Point on). */
+export const OUT_OF_ROW = ["Point on"];
+
 export interface StripChoice {
   label: string;
   enabled: boolean;
@@ -30,7 +33,7 @@ export function stripChoices(all: { label: string; enabled: boolean }[], last: S
   const grouped = new Set(Object.values(CONSTRAINT_GROUPS).flat());
   const find = (l: string) => all.find((x) => x.label === l);
   const row = all
-    .filter((c) => !grouped.has(c.label))
+    .filter((c) => !grouped.has(c.label) && !OUT_OF_ROW.includes(c.label))
     .flatMap((c): StripChoice[] => {
       const slot = statefulGroupOf(c.label);
       if (slot) {

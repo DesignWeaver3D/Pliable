@@ -6,7 +6,7 @@ export const CONSTRAINT_HELP: Record<string, { what: string; needs: string }> = 
   "Horizontal / vertical": { what: "makes each line, or the two selected points, horizontal or vertical, whichever it is nearer", needs: "one or more lines, or two points" },
   Horizontal: { what: "makes a line, or the line between two points, horizontal", needs: "a line, or two points" },
   Vertical: { what: "makes a line, or the line between two points, vertical", needs: "a line, or two points" },
-  Coincident: { what: "joins points, or puts a point on a curve", needs: "two or more points, or points and a curve" },
+  Coincident: { what: "joins two or more points, or puts a point on a curve (a line, circle, arc or ellipse)", needs: "two or more points, or a point and a curve" },
   Fixed: { what: "pins a point where it is: it cannot be dragged or moved by other constraints", needs: "one point" },
   Parallel: { what: "makes two lines parallel", needs: "two lines" },
   Perpendicular: { what: "makes two lines meet at a right angle", needs: "two lines" },
