@@ -40,7 +40,7 @@ import { applyTyped, typedLabels } from "./sketchtypedapply.ts";
 import { onKey } from "./sketchkeydown.ts";
 import { pushUndo, undoStep } from "./sketchundo.ts";
 import { chooseConstraint, constraintChoices } from "./sketchconstrain.ts";
-import { editDimension, setReference, toggleReference } from "./sketchdimactions.ts";
+import { editDimension, selectDimension, setReference, toggleReference } from "./sketchdimactions.ts";
 import { toggleConstruction } from "./sketchtransform.ts";
 import { cancelProjectPick } from "./sketchproject.ts";
 import { createPacer } from "./pacer.ts";
@@ -211,6 +211,7 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
     this.lastDrawTool = null;
     this.selection = [];
     this.selectedDimensions.clear();
+    this.hoveredConstraint = null;
     this.chain = [];
     this.dof = null;
     this.failed.clear();
@@ -530,6 +531,13 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
 
   /** Dimensions picked in the view (a click on a dimension's value; Shift or Ctrl adds), for the right-click menu to switch several at once. */
   selectedDimensions = new Set<number>();
+  /** The constraint whose row of the list is under the pointer: its mark or dimension is drawn like a selected one. */
+  hoveredConstraint: number | null = null;
+
+  /** A click on a row of the constraint list selects its mark or dimension, like a click on it in the view. */
+  selectConstraint(id: number, additive: boolean) {
+    selectDimension(this, id, additive);
+  }
 
   async toggleReference(id: number) {
     return toggleReference(this, id);
