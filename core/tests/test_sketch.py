@@ -227,6 +227,16 @@ def test_horizontal_and_vertical_distance():
     assert coords(sketch.solve(sketch_of(points, lines, swapped)))[3][0] == pytest.approx(44, abs=1e-6)
 
 
+def test_projected_circle_keeps_its_size_when_a_line_end_is_held_on_it():
+    points = [{"id": 1, "u": 0, "v": 0, "fixed": True}, {"id": 2, "u": 3, "v": 0}, {"id": 3, "u": 20, "v": 0}]
+    entities = [{"id": 10, "type": "circle", "center": 1, "radius": 20, "reference": True, "construction": True}, {"id": 11, "type": "line", "a": 2, "b": 3}]
+    constraints = [{"id": 20, "type": "point_on", "point": 3, "entity": 10}, {"id": 21, "type": "distance", "points": [2, 3], "value": 10}]
+    result = sketch.solve(sketch_of(points, entities, constraints))
+    assert result["status"] == "ok"
+    assert coords(result)[3] == pytest.approx((20, 0), abs=1e-6)  # the line moved, the face edge did not shrink
+    assert coords(result)[2] == pytest.approx((10, 0), abs=1e-6)
+
+
 def test_face_reference_outline_snaps_and_stays_fixed():
     from pliable.demos import load_demo as demo
     from pliable.measure import measure

@@ -75,6 +75,8 @@ class _Solver:
             param = s.addParamV(e["radius"], g)
             self.radii[e["id"]] = param
             self.entities[e["id"]] = (kind, s.addCircle(self._point(e["center"]), normal, s.addDistance(param, g), g))
+            if e.get("reference") and next((p for p in self.sketch.get("points", []) if p["id"] == e["center"]), {}).get("fixed"):
+                s.addDiameter(2 * e["radius"], self.entities[e["id"]][1], g)  # a projected circle never changes size, like its fixed center
         elif kind == "arc":
             # Every arc keeps its two ends the same distance from its center, so arcs about one center that join end to end in a closed loop (a circle
             # trimmed into arcs) would repeat that condition once more than the loop can hold, and the solve would fail as redundant: the arc that
