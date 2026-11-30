@@ -32,8 +32,8 @@ export const SKETCH_TOOLS: { id: Tool; label: string; hint: string }[] = [
 
 /** The short name shown under a drawing tool's icon when "Show drawing tool names" is on (one or two short words). */
 export const SKETCH_SHORT_LABELS: Record<Tool, string> = {
-  select: "Select", line: "Line", rectangle: "Rect", rectcentre: "Ctr rect", circle: "Circle", circle3: "3-pt circle", arc: "Arc", arc3: "3-pt arc", arcrad: "Arc radius",
-  tancircle: "Tan circle", tanarc: "Tan arc 2", arctan: "Tan arc", slot: "Slot", point: "Point", ellipse: "Ellipse", ellarc: "Ell arc", spline: "Spline", trim: "Trim", split: "Split",
+  select: "Select", line: "Line", rectangle: "Rectangle", rectcentre: "Center Rectangle", circle: "Circle", circle3: "3P Circle", arc: "Arc by Center", arc3: "3P Arc", arcrad: "Arc Radius",
+  tancircle: "Tan Circle", tanarc: "Tan Arc, 2 Curves", arctan: "Tan Arc", slot: "Slot", point: "Point", ellipse: "Ellipse", ellarc: "Ellipse Arc", spline: "Spline", trim: "Trim", split: "Split",
   fillet: "Fillet", chamfer: "Chamfer", offset: "Offset", extend: "Extend", polygon: "Polygon", triangle: "Triangle", pentagon: "Pentagon", hexagon: "Hexagon", octagon: "Octagon",
 };
 
