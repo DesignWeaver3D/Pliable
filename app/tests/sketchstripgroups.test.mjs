@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { SKETCH_TOOLS } from "../src/sketchtypes.ts";
 import { STRIP_GROUPS, currentOfGroup, groupOfTool } from "../src/sketchstripgroups.ts";
 
 const arc = STRIP_GROUPS.find((g) => g.id === "arc");
@@ -26,4 +27,14 @@ test("the rectangle and circle slots stack their tools and default to the first"
   assert.equal(groupOfTool("rectcentre"), rect);
   assert.equal(groupOfTool("circle3"), circle);
   assert.equal(groupOfTool("slot"), undefined);
+});
+
+test("the strip runs Select, lines and curves, shapes, then editing tools, each slot standing where its first tool is", () => {
+  const strip = [];
+  for (const t of SKETCH_TOOLS) {
+    const g = groupOfTool(t.id);
+    if (!g) strip.push(t.id);
+    else if (!strip.includes(g.id)) strip.push(g.id);
+  }
+  assert.deepEqual(strip, ["select", "line", "arc", "ellarc", "spline", "point", "rectangle", "circle", "ellipse", "slot", "polygon", "fillet", "chamfer", "offset", "trim", "extend", "split"]);
 });
