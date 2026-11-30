@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stripChoices, CONSTRAINT_GROUPS } from "../src/sketchconstraintgroups.ts";
+import { stripChoices, CONSTRAINT_GROUPS, CONSTRAINT_ROW_ORDER } from "../src/sketchconstraintgroups.ts";
 import { allConstraintOptions } from "../src/sketchsmartdim.ts";
 import { SKETCH_CONSTRAINT_KEYS } from "../src/sketchkeys.ts";
 
@@ -21,4 +21,21 @@ test("every grouped option stays reachable by label and by hotkey", () => {
   const labels = all.map((c) => c.label);
   for (const l of Object.values(CONSTRAINT_GROUPS).flat()) assert.ok(labels.includes(l), l);
   for (const k of SKETCH_CONSTRAINT_KEYS) assert.ok(labels.includes(k.constraint), k.constraint);
+});
+
+test("the row runs in the owner's order, with the Radius slot after Dimension and Symmetric in the row", () => {
+  const labels = stripChoices(all).map((c) => c.label);
+  assert.deepEqual(labels.slice(0, 13), ["Dimension", "Radius", "Angle", "Equal", "Coincident", "Tangent / collinear", "Symmetric", "Parallel", "Perpendicular", "Horizontal / vertical", "Midpoint", "Fixed", "Lock"]);
+  assert.deepEqual(labels.slice(0, 13), CONSTRAINT_ROW_ORDER);
+  assert.ok(!labels.includes("Diameter"));
+});
+
+test("the Radius slot shows the last used of Radius and Diameter and lists both", () => {
+  const first = stripChoices(all).find((c) => c.label === "Radius");
+  assert.deepEqual(first.menu.map((m) => m.label), ["Radius", "Diameter"]);
+  const row = stripChoices(all, { radius: "Diameter" });
+  assert.equal(row.find((c) => c.label === "Diameter").menu.length, 2);
+  assert.ok(!row.some((c) => c.label === "Radius"));
+  assert.equal(row.map((c) => c.label)[1], "Diameter"); // the slot keeps its place
+  assert.equal(stripChoices(all, { radius: "Bogus" })[1].label, "Radius"); // a stale choice is ignored
 });

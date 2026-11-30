@@ -105,7 +105,7 @@ export function createToolStrip(d: StripDeps) {
     const available = Math.round(room.width);
     const centre = Math.round(room.centre);
     const tool = d.sketchTool();
-    const choices = stripChoices(d.sketchConstraints());
+    const choices = stripChoices(d.sketchConstraints(), d.stripLast());
     const names = d.sketchNames();
     const key = `sketch|${settings.buttonStyle}|${names.drawing}${names.constraints}|${tool}|${JSON.stringify(d.stripLast())}|${available}|${centre}|${choices.map((c) => `${c.label}${c.enabled ? 1 : 0}${(c.menu ?? []).map((m) => m.enabled ? 1 : 0).join("")}`).join()}`;
     if (key === toolbarKey) return;

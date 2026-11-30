@@ -21,8 +21,8 @@ export function groupOfTool(tool: Tool): StripGroup | undefined {
   return STRIP_GROUPS.find((g) => g.tools.includes(tool));
 }
 
-/** The tool the group's button arms: the last used one when it is still in the group, else the first. */
-export function currentOfGroup(group: StripGroup, last: StripLast): Tool {
-  const saved = last[group.id] as Tool | undefined;
+/** The tool the group's button arms (also used for the constraint row's Radius slot, whose members are constraint labels): the last used one when it is still in the group, else the first. */
+export function currentOfGroup<T extends string = Tool>(group: { id: string; tools: T[] }, last: StripLast): T {
+  const saved = last[group.id] as T | undefined;
   return saved && group.tools.includes(saved) ? saved : group.tools[0];
 }
