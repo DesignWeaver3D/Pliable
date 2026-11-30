@@ -124,7 +124,7 @@ core.onBusy = (busy) => {
 const measurePanel = new MeasurePanel($("measure"));
 const dimensionOverlay = new DimensionOverlay($("viewport"), () => viewport.camera);
 createSettingsWindow(document.body);
-installBoxKindControl($("boxkind") as HTMLButtonElement, $("boxkindlabel"));
+installBoxKindControl($("boxkind") as HTMLButtonElement);
 const navCube = new NavCube($("navcube"), viewport);
 const reference = new ReferenceView(viewport);
 const pointPicker = new PointPicker(viewport, reference, (text) => (status.textContent = text));

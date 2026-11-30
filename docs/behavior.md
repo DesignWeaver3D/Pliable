@@ -22,13 +22,13 @@ Seeded on 2026-10-20 from the owner's statements in the decisions log. The owner
 
 ## Selection and picking
 
-- Left to right box select encloses; right to left touches. With no filter (the top bar Box Select kind on All, nothing held) the box takes faces, edges and vertices together; holding F, E or V during a box drag restricts it to faces, edges or vertices.
+- Left to right box select encloses; right to left touches. With no filter (the top bar "Box Select" button on All, nothing held) the box takes faces, edges and vertices together; holding F, E or V during a box drag restricts it to faces, edges or vertices.
 - Shift+click and Ctrl+click both add to or remove from the selection, in the 3D view and in sketches. A plain click in a sketch adds to the selection.
 - Double-click on an edge selects the tangent-continuous chain; Ctrl+double-click adds it to the whole selection and keeps everything already selected. The chain continues only where the next edge leaves in the opposite direction (a fold back on itself is not followed). A double-click on a face selects its whole body.
 - Pick ranges are 5 px for edges and 8 px for points and come from settings, never inline constants.
 - Edges are drawn on the face triangles so they stay visible where curved faces meet, and an edge under the pointer highlights anywhere along its length, at any zoom, in front of the face behind it.
 - Relationship chips (coplanar, equal radius and so on) are off by default, with All/None and Parallel/Symmetric. Resize hole also resizes same-size holes.
-- The top bar has a "Box Select" control: the selection-rectangle icon and the words "Box Select" are a plain label (not clickable), and the drop button beside it shows the kind and a caret and opens the list (All, Faces, Edges, Vertices) under itself. It sits between the status message and the search box; it is the saved box select kind, kept on this computer, and is not in the settings window. Nothing about the box kind is shown at the bottom of the view, where the chips are, not even while F, E or V is held. (owner, 2026-11-29)
+- The top bar has a "Box Select" drop button (selection-rectangle icon, the words "Box Select", the kind, a caret; All, Faces, Edges, Vertices) between the status message and the search box; it is the saved box select kind, kept on this computer, and is not in the settings window. Nothing about the box kind is shown at the bottom of the view, where the chips are, not even while F, E or V is held. (owner, 2026-11-29)
 - See-through is the X key; repeated click or Alt+click cycles faces behind.
 - Selecting a body in the 3D view scrolls its row into view in the bodies list.
 - A global axis can be clicked in the view when no vertex, edge or nearer face is under the pointer, and joined to a face with Ctrl+click; Revolve face then turns the face about it. Revolve face needs only a face; the axis can be chosen in its form. (owner, 2026-10-26)

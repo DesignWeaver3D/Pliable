@@ -22,7 +22,7 @@
       #menupanel[hidden] { display: none; }
       #menupanel .group { color: #ffb878; font-size: 11px; margin-top: 2px; }
       #bar #menupanel button, #bar #menupanel select { text-align: left; }
-      #bar #boxkindwrap { display: flex; align-items: center; gap: 6px; flex: none; font-size: 12px; } #bar #boxkindlabel { display: flex; align-items: center; gap: 4px; color: var(--ui-offwhite); white-space: nowrap; } #bar #boxkindlabel .icon { margin-right: 0; } #bar #boxkind { width: 84px; flex: none; font-size: 12px; padding-left: 8px; padding-right: 4px; display: flex; align-items: center; justify-content: space-between; gap: 4px; } #bar #boxkind .icon { margin-right: 0; }
+      #bar #boxkind { width: 184px; flex: none; font-size: 12px; padding-left: 6px; padding-right: 4px; justify-content: space-between; gap: 4px; } #bar #boxkind .icon { margin-right: 0; }
       #palette-input { width: 190px; box-sizing: border-box; padding: 4px 8px; font-size: 12px; background: #1b1d22; color: #eee; border: 1px solid #444; border-radius: 4px; font: inherit; outline: none; }
       #palette-input:focus { width: 300px; border-color: #ff8a1f; }
       #gear { position: fixed; right: 8px; top: 0; z-index: 8; width: 32px; height: 32px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; background: #2a2d34; color: var(--ui-offwhite); border: 1px solid #444; border-radius: 4px; font-size: 18px; padding: 0; }
@@ -342,7 +342,7 @@
       <span id="status">connecting...</span>
       <button id="reconnect" hidden title="Try to reach the core again now">Reconnect</button>
       <span id="latency"></span>
-      <span id="boxkindwrap"><span id="boxkindlabel"></span><button id="boxkind" type="button" aria-haspopup="menu"></button></span>
+      <button id="boxkind" type="button" aria-haspopup="menu"></button>
       <input id="palette-input" title="Search every tool, setting and command (press /)" placeholder="Search tools (/, ? for shortcuts)" autocomplete="off" spellcheck="false" />
     </div>
     <div id="busy" hidden><i></i><span id="busytext"></span></div>
