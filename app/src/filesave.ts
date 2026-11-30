@@ -11,10 +11,11 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** Ask the core for the model in a file format and save it through the browser. `baseName` suggests the file name.
+/** Ask the core for the model in a file format and save it through the browser. `baseName` suggests the file name
+ *  (and, with `nameDownload`, also names the download, in place of the core's name for the model).
  *  True when the file was written (or, in a browser with no save dialog of its own, handed over as a download);
  *  false when it was cancelled or failed. In the desktop shell the answer waits for the shell's Save As dialog. */
-export async function exportAs(core: FileCore, status: HTMLElement, baseName: string, request: string, extension: string, params: Record<string, unknown> = {}): Promise<boolean> {
+export async function exportAs(core: FileCore, status: HTMLElement, baseName: string, request: string, extension: string, params: Record<string, unknown> = {}, nameDownload = false): Promise<boolean> {
   type Picker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<{ createWritable(): Promise<{ write(b: Blob): Promise<void>; close(): Promise<void> }> }>;
   try {
     // Where the browser has a save dialog, ask for the name and place before building the file; otherwise download.
@@ -29,7 +30,8 @@ export async function exportAs(core: FileCore, status: HTMLElement, baseName: st
     }
     const reply = await core.request<{ name: string; data: string }>(request, params);
     if (typeof reply?.data !== "string") throw new Error(`The core did not return a file for ${request} (restart the core if it is out of date)`);
-    const { name, data } = reply;
+    const data = reply.data;
+    const name = nameDownload ? baseName : reply.name;
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
     const blob = new Blob([bytes], { type: "application/octet-stream" });
     if (handle) {
@@ -61,6 +63,8 @@ export interface OpenFileDeps {
   setCommitted(mesh: unknown, frame: boolean): void;
   /** Ends the open or armed tool without applying it (New Project does this before the state is reset). */
   endTool(): void;
+  /** The model was replaced: by the project file of this name, or (null) by something that is not a project file. */
+  documentReplaced(project: string | null): void;
 }
 
 /** Import adds a STEP file as bodies and keeps the session; "Open as new model" starts again from the file.
@@ -89,7 +93,10 @@ export function installFileOpening(d: OpenFileDeps, buttons: { open: HTMLElement
       d.status.textContent = `importing ${file.name}...`;
       const data = toBase64(new Uint8Array(await file.arrayBuffer()));
       const extension = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? "step"; // the core reads STEP, compressed STEP, IGES, BREP, 3dm and IFC by it
-      if (mode === "replace") d.setCommitted(await d.core.request("import_step", { name: file.name, data, extension }), true);
+      if (mode === "replace") {
+        d.setCommitted(await d.core.request("import_step", { name: file.name, data, extension }), true);
+        d.documentReplaced(null);
+      }
       else d.setCommitted(await d.core.request("combine_step", { data, mode, extension }), false);
     } catch (e) {
       fail(e);
@@ -100,6 +107,7 @@ export function installFileOpening(d: OpenFileDeps, buttons: { open: HTMLElement
     d.endTool();
     try {
       d.setCommitted(await d.core.request("new_project"), true);
+      d.documentReplaced(null);
     } catch (e) {
       fail(e);
     }
@@ -114,6 +122,7 @@ export function installFileOpening(d: OpenFileDeps, buttons: { open: HTMLElement
       d.status.textContent = `opening ${file.name}...`;
       const data = toBase64(new Uint8Array(await file.arrayBuffer()));
       d.setCommitted(await d.core.request("open_project", { data }), true);
+      d.documentReplaced(file.name);
     } catch (e) {
       fail(e);
     }

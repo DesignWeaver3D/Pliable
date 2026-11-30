@@ -207,9 +207,14 @@ const SHELL_SAVES_SCRIPT: &str = "window.__pliableShellSaves = true;";
 
 /// Tell the page whether the download it started under `name` was written to the place the person chose.
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
-fn report_download(webview: &tauri::Webview, name: &str, saved: bool) {
+fn report_download(webview: &tauri::Webview, name: &str, saved_as: Option<&Path>) {
+    let saved = saved_as.is_some();
+    let written = saved_as
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+        .map_or("null".to_string(), js_string);
     let _ = webview.eval(&format!(
-        "window.__pliableDownloadSaved&&window.__pliableDownloadSaved({},{saved})",
+        "window.__pliableDownloadSaved&&window.__pliableDownloadSaved({},{saved},{written})",
         js_string(name)
     ));
 }
@@ -284,8 +289,33 @@ fn with_download_extension(target: PathBuf, temp: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// The project file the shell wrote last, and the project file name the page's title shows now.
+#[derive(Default)]
+struct CurrentFile {
+    titled: Mutex<Option<String>>,
+    written: Mutex<Option<PathBuf>>,
+}
+
+/// Whether a path names a project file.
+fn is_project(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("plbl"))
+}
+
+/// Where the downloaded project `temp` is saved without asking: over the project file the shell wrote last, when the
+/// page's title names that same file (`titled`) and its folder is still there. The page takes the name out of its title
+/// for Save As and changes it when another model is opened, and then the person is asked.
+#[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
+fn save_in_place(temp: &Path, titled: Option<&str>, written: Option<&Path>) -> Option<PathBuf> {
+    let written = written?;
+    let name = written.file_name()?.to_str()?;
+    let same = is_project(temp) && titled == Some(name);
+    (same && written.parent().is_some_and(Path::is_dir)).then(|| written.to_path_buf())
+}
+
 /// Saving a file from the page is a download. The Linux and macOS windows drop downloads that have no handler, so each
 /// one goes to a temporary file first and, when it has arrived, a Save As dialog asks where to keep it (cancelling discards it).
+/// A project that already has a file is written over it without the dialog (`save_in_place`).
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 fn save_download(webview: tauri::Webview, event: DownloadEvent<'_>) -> bool {
     match event {
@@ -316,29 +346,52 @@ fn save_download(webview: tauri::Webview, event: DownloadEvent<'_>) -> bool {
                 .to_string();
             if !success {
                 let _ = fs::remove_file(&temp);
-                report_download(&webview, &name, false);
+                report_download(&webview, &name, None);
                 return true;
             }
             let app = webview.app_handle().clone();
+            let written = app.state::<CurrentFile>().written.lock().unwrap().clone();
+            let titled = app.state::<CurrentFile>().titled.lock().unwrap().clone();
+            if let Some(target) = save_in_place(&temp, titled.as_deref(), written.as_deref()) {
+                match fs::copy(&temp, &target) {
+                    Ok(_) => {
+                        let _ = fs::remove_file(&temp);
+                        report_download(&webview, &name, Some(&target));
+                        return true;
+                    }
+                    // Not writable any more: ask where to save instead.
+                    Err(e) => eprintln!("Cannot save {}: {e}", target.display()),
+                }
+            }
             let mut dialog = app.dialog().file();
             if !name.is_empty() {
                 dialog = dialog.set_file_name(&name);
+            }
+            // A project is offered the folder of the project file written last.
+            if let Some(folder) = written.as_deref().and_then(Path::parent) {
+                if is_project(&temp) && folder.is_dir() {
+                    dialog = dialog.set_directory(folder);
+                }
             }
             // The shell's own tests start the dialog in a folder of theirs, so they never write among a person's files.
             if let Some(folder) = std::env::var_os("PLIABLE_SAVE_DIR") {
                 dialog = dialog.set_directory(folder);
             }
             dialog.save_file(move |chosen| {
-                let mut saved = false;
+                let mut saved = None;
                 if let Some(target) = chosen.and_then(|p| p.into_path().ok()) {
                     let target = with_download_extension(target, &temp);
                     match fs::copy(&temp, &target) {
-                        Ok(_) => saved = true,
+                        Ok(_) => saved = Some(target),
                         Err(e) => eprintln!("Cannot save {}: {e}", target.display()),
                     }
                 }
                 let _ = fs::remove_file(&temp);
-                report_download(&webview, &name, saved);
+                if let Some(target) = saved.as_deref().filter(|t| is_project(t)) {
+                    *app.state::<CurrentFile>().written.lock().unwrap() =
+                        Some(target.to_path_buf());
+                }
+                report_download(&webview, &name, saved.as_deref());
             });
             true
         }
@@ -361,6 +414,25 @@ struct Leaving {
 /// Whether a page title says the model has unsaved work.
 fn title_says_unsaved(title: &str) -> bool {
     title.starts_with(UNSAVED_MARK)
+}
+
+/// The page puts this between the project file's name and the rest of its title (`TITLE_SEPARATOR` in the page's unsaved.ts).
+const TITLE_SEPARATOR: &str = " - ";
+
+/// The project file name a page title shows, if it shows one.
+fn title_project(title: &str) -> Option<&str> {
+    let rest = title.strip_prefix(UNSAVED_MARK).unwrap_or(title);
+    let (name, _) = rest.rsplit_once(TITLE_SEPARATOR)?;
+    (!name.is_empty()).then_some(name)
+}
+
+/// The window's title: the program's name and version, after the project file's name when the model has one.
+fn window_title(project: Option<&str>) -> String {
+    let program = concat!("Pliable ", env!("CARGO_PKG_VERSION"), " (alpha)");
+    match project {
+        Some(name) => format!("{name}{TITLE_SEPARATOR}{program}"),
+        None => program.to_string(),
+    }
 }
 
 /// Whether closing or quitting must wait for the person's answer. When it must, the question is shown (once); agreeing quits.
@@ -419,13 +491,62 @@ fn ask_on_menu_quit(app: &tauri::AppHandle) -> tauri::Result<()> {
             Some("CmdOrCtrl+Q"),
         )?)?;
     }
+    add_file_items(app, &menu)?;
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
-        if event.id() == QUIT_ITEM && !must_ask_before_leaving(app) {
+        let id = event.id().as_ref();
+        if id == QUIT_ITEM && !must_ask_before_leaving(app) {
             app.exit(0);
+        } else if FILE_ITEMS.iter().any(|(item, _, _)| *item == id) {
+            run_in_page(app, id);
         }
     });
     Ok(())
+}
+
+/// The File menu's own items: the page's command (`FILE_COMMAND_IDS` in the page's shellmenu.ts), the item's name and its key.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const FILE_ITEMS: [(&str, &str, &str); 4] = [
+    ("file.new", "New", "CmdOrCtrl+N"),
+    ("file.open", "Open\u{2026}", "CmdOrCtrl+O"),
+    ("file.save", "Save", "CmdOrCtrl+S"),
+    ("file.saveAs", "Save As\u{2026}", "CmdOrCtrl+Shift+S"),
+];
+
+/// Put New, Open, Save and Save As at the top of the File menu (Save and Save As after a separator).
+#[cfg(target_os = "macos")]
+fn add_file_items(
+    app: &tauri::AppHandle,
+    menu: &tauri::menu::Menu<tauri::Wry>,
+) -> tauri::Result<()> {
+    use tauri::menu::{MenuItem, MenuItemKind, PredefinedMenuItem};
+    for entry in menu.items()? {
+        let MenuItemKind::Submenu(file) = entry else {
+            continue;
+        };
+        if file.text()? != "File" {
+            continue;
+        }
+        file.insert(&PredefinedMenuItem::separator(app)?, 0)?;
+        for (place, (id, name, key)) in FILE_ITEMS.iter().enumerate().rev() {
+            file.insert(&MenuItem::with_id(app, *id, *name, true, Some(*key))?, 0)?;
+            if place == 2 {
+                file.insert(&PredefinedMenuItem::separator(app)?, 0)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Run one of the page's file commands, as its key would. The page ignores any other name (shellmenu.ts).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn run_in_page(app: &tauri::AppHandle, command: &str) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval(format!(
+            "window.__pliableMenu&&window.__pliableMenu({})",
+            js_string(command)
+        ));
+    }
 }
 
 /// Stop the core the shell started, if it is still running.
@@ -456,6 +577,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Core(Mutex::new(None)))
         .manage(Leaving::default())
+        .manage(CurrentFile::default())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             ask_on_menu_quit(app.handle())?;
@@ -465,7 +587,7 @@ fn main() {
             let port = pick_port();
             let mut builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                    .title(concat!("Pliable ", env!("CARGO_PKG_VERSION"), " (alpha)"))
+                    .title(window_title(None))
                     .inner_size(1440.0, 900.0)
                     .min_inner_size(900.0, 600.0)
                     .on_document_title_changed(|window, title| {
@@ -473,6 +595,10 @@ fn main() {
                             .state::<Leaving>()
                             .unsaved
                             .store(title_says_unsaved(&title), Ordering::SeqCst);
+                        let project = title_project(&title);
+                        *window.state::<CurrentFile>().titled.lock().unwrap() =
+                            project.map(str::to_string);
+                        let _ = window.set_title(&window_title(project));
                     });
             #[cfg(not(target_os = "macos"))]
             {
@@ -542,6 +668,55 @@ mod tests {
         assert_eq!(named("bracket.PLBL"), PathBuf::from("bracket.PLBL"));
         let bare = Path::new("tmp").join("pliable-file");
         assert_eq!(with_download_extension(PathBuf::from("x"), &bare), PathBuf::from("x"));
+    }
+
+    #[test]
+    fn a_title_names_the_project_file_after_the_unsaved_mark() {
+        assert_eq!(title_project("Pliable"), None);
+        assert_eq!(title_project("\u{2022} Pliable"), None);
+        assert_eq!(
+            title_project("bracket.plbl - Pliable"),
+            Some("bracket.plbl")
+        );
+        assert_eq!(
+            title_project("\u{2022} a - b.plbl - Pliable"),
+            Some("a - b.plbl")
+        );
+        assert!(window_title(Some("bracket.plbl")).starts_with("bracket.plbl - Pliable "));
+        assert!(window_title(None).starts_with("Pliable "));
+    }
+
+    #[test]
+    fn a_project_is_saved_in_place_only_over_the_file_its_title_names() {
+        let folder = scratch("in-place");
+        fs::create_dir_all(&folder).unwrap();
+        let written = folder.join("bracket.plbl");
+        let temp = Path::new("tmp").join("bracket.plbl");
+        let place =
+            |titled: Option<&str>, written: Option<&Path>| save_in_place(&temp, titled, written);
+        assert_eq!(
+            place(Some("bracket.plbl"), Some(&written)),
+            Some(written.clone())
+        );
+        assert_eq!(place(None, Some(&written)), None, "Save As, or a new model");
+        assert_eq!(
+            place(Some("other.plbl"), Some(&written)),
+            None,
+            "another project was opened"
+        );
+        assert_eq!(
+            place(Some("bracket.plbl"), None),
+            None,
+            "nothing written yet"
+        );
+        let export = Path::new("tmp").join("bracket.step");
+        assert_eq!(
+            save_in_place(&export, Some("bracket.plbl"), Some(&written)),
+            None
+        );
+        let gone = folder.join("removed").join("bracket.plbl");
+        assert_eq!(place(Some("bracket.plbl"), Some(&gone)), None);
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]

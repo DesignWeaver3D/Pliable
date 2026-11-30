@@ -63,6 +63,10 @@ export const KEY_COMMANDS: KeyCommand[] = [
   { id: "display.showAll", label: "Show all bodies", class: "display", defaults: ["Alt+H"], notInSketch: true },
   { id: "history.undo", label: "Undo", class: "history", defaults: ["Ctrl+Z"], repeat: true, notInSketch: true },
   { id: "history.redo", label: "Redo", class: "history", defaults: ["Ctrl+Y", "Ctrl+Shift+Z"], repeat: true, notInSketch: true },
+  // New project has no key here: Ctrl+N belongs to the browser. The desktop app's File menu gives it one.
+  { id: "file.open", label: "Open project", class: "model", defaults: ["Ctrl+O"] },
+  { id: "file.save", label: "Save project", class: "model", defaults: ["Ctrl+S"] },
+  { id: "file.saveAs", label: "Save project as", class: "model", defaults: ["Ctrl+Shift+S"] },
   // Sketch editing keys: fixed, but they pass through the same guards as every other shortcut.
   { id: "sketch.undo", label: "Sketch: undo", class: "history", defaults: ["Ctrl+Z"], onlyInSketch: true, fixed: true },
   { id: "sketch.redo", label: "Sketch: redo", class: "history", defaults: ["Ctrl+Y", "Ctrl+Shift+Z"], onlyInSketch: true, fixed: true },
