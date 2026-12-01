@@ -1,12 +1,12 @@
 /** Drawing one dimension of the overlay: linear, angle and leader dimensions, constraint tags, and the value label with its gap in the lines. */
 import { gapSegment } from "./dimensiongap.ts";
-import { CONSTRAINT_ICONS } from "./icons.ts";
-import { DIM_OFFSET_PX, EXT_OVERSHOOT_PX, EXT_GAP_PX, ARROW_PX, LEADER_PX, LANDING_PX, TEXT_PX, MARK_ICON_PX, MARK_VERTEX_PX, MARK_GAP_PX, CURSOR_CLEAR_PX, LINE_COLOR, HALO_COLOR, GAP_PAD_PX, HALO_OPACITY, NS, type V, sub, add, mul, len, unit, CENTER_CLEAR_PX, overlaps, textWidth, line, arrow } from "./dimensionsvg.ts";
+import { CONSTRAINT_ICONS, UI_ICONS } from "./icons.ts";
+import { DIM_OFFSET_PX, EXT_OVERSHOOT_PX, EXT_GAP_PX, ARROW_PX, LEADER_PX, LANDING_PX, TEXT_PX, MARK_ICON_PX, PIN_PX, PIN_GAP_PX, MARK_VERTEX_PX, MARK_GAP_PX, CURSOR_CLEAR_PX, LINE_COLOR, HALO_COLOR, GAP_PAD_PX, HALO_OPACITY, NS, type V, sub, add, mul, len, unit, CENTER_CLEAR_PX, overlaps, textWidth, line, arrow } from "./dimensionsvg.ts";
 import { hitArea } from "./dimensioninteract.ts";
 import type { Dimension, DimensionOverlay } from "./dimensions.ts";
 
 /** The part of the DimensionOverlay this file uses. */
-export type DimDrawContext = Pick<DimensionOverlay, "activatedAt" | "clash" | "current" | "dims" | "drewLabel" | "editing" | "iconTurn" | "lastTap" | "onActivate" | "pending" | "placed" | "pointer" | "tapDown">;
+export type DimDrawContext = Pick<DimensionOverlay, "activatedAt" | "clash" | "current" | "dims" | "drewLabel" | "editing" | "iconTurn" | "lastTap" | "onActivate" | "pending" | "placed" | "pointer" | "single" | "tapDown">;
 
 /** A tag, tried in its outward place first and then in each alternative until it does not land on another one. */
 export function drawTag(ov: DimDrawContext, d: Dimension, project: (p: number[]) => V, mine: SVGElement[]) {
@@ -194,13 +194,14 @@ export function gapLines(ov: DimDrawContext, out: SVGElement[], centre: V, half:
 
 export function drawLabel(ov: DimDrawContext, at: V, text: string, out: SVGElement[]) {
   const dim = ov.dims[ov.current];
-  const interactive = !!(dim?.edit || dim?.editNote || dim?.activate || dim?.drag || dim?.select);
+  const interactive = !!(dim?.edit || dim?.editNote || dim?.activate || dim?.drag || dim?.select || dim?.pin);
   let p = at;
   if (!interactive && ov.pointer && len(sub(p, ov.pointer)) < CURSOR_CLEAR_PX) {
     p = add(ov.pointer, mul(unit(sub(p, ov.pointer)), CURSOR_CLEAR_PX));
   }
   const icon = dim?.icon ? CONSTRAINT_ICONS[dim.icon] : undefined;
-  const half = icon ? { x: MARK_ICON_PX / 2, y: MARK_ICON_PX / 2 } : { x: textWidth(text) / 2, y: TEXT_PX / 2 + 2 };
+  const pinRoom = dim?.pin ? PIN_PX + PIN_GAP_PX : 0; // the label is the pin and then the value, centered together
+  const half = icon ? { x: MARK_ICON_PX / 2, y: MARK_ICON_PX / 2 } : { x: (textWidth(text) + pinRoom) / 2, y: TEXT_PX / 2 + 2 };
   const box = { x0: p.x - half.x, x1: p.x + half.x, y0: p.y - half.y, y1: p.y + half.y };
   if (ov.placed.some((q) => overlaps(q, box))) ov.clash = true;
   ov.pending.push(box);
@@ -232,6 +233,7 @@ export function drawLabel(ov: DimDrawContext, at: V, text: string, out: SVGEleme
   const t = document.createElementNS(NS, "text");
   t.textContent = hidden ? "" : text;
   t.setAttribute("text-anchor", "middle");
+  if (pinRoom) t.setAttribute("x", String(pinRoom / 2));
   t.setAttribute("dominant-baseline", "central");
   t.setAttribute("font-size", String(TEXT_PX));
   t.setAttribute("font-family", "system-ui, sans-serif");
@@ -242,5 +244,41 @@ export function drawLabel(ov: DimDrawContext, at: V, text: string, out: SVGEleme
   t.setAttribute("paint-order", "stroke");
   g.append(t);
   if (interactive && !hidden) g.append(hitArea(ov, half, dim, p));
+  if (dim?.pin && !hidden) g.append(pinMark(dim.pin, -half.x)); // after the hit area, so the click reaches the pin
   out.push(g);
+}
+
+/** The pin before a dimension's value, its left edge at `left`: an outline when the dimension can be pinned, filled when it is; a press toggles it. */
+export const PIN_TIP = "Pin: keep this dimension on screen";
+export const PINNED_TIP = "Pinned dimension: click to unpin it";
+const PIN_ON_COLOR = "#ff8a1f";
+
+function pinMark(pin: NonNullable<Dimension["pin"]>, left: number): SVGElement {
+  const g = document.createElementNS(NS, "g");
+  g.setAttribute("transform", `translate(${left},${-PIN_PX / 2})`);
+  g.setAttribute("style", "pointer-events:all;cursor:pointer");
+  const tip = document.createElementNS(NS, "title");
+  tip.textContent = pin.on ? PINNED_TIP : PIN_TIP;
+  const back = document.createElementNS(NS, "rect");
+  back.setAttribute("width", String(PIN_PX));
+  back.setAttribute("height", String(PIN_PX));
+  back.setAttribute("rx", "2");
+  back.setAttribute("fill", HALO_COLOR);
+  back.setAttribute("fill-opacity", "0.6");
+  const art = document.createElementNS(NS, "g");
+  art.setAttribute("transform", `scale(${PIN_PX / 24})`);
+  art.setAttribute("fill", "none");
+  art.setAttribute("stroke-width", "2.2");
+  art.setAttribute("stroke-linecap", "round");
+  art.setAttribute("stroke-linejoin", "round");
+  art.setAttribute("style", pin.on ? `stroke: ${PIN_ON_COLOR}; fill: ${PIN_ON_COLOR}` : `stroke: ${LINE_COLOR}`);
+  art.innerHTML = UI_ICONS.pin;
+  g.append(tip, back, art);
+  // The press belongs to the pin: it must not reach the value under it (a click there edits) or the viewport (which would clear the selection).
+  for (const type of ["pointerup", "mousedown", "mouseup", "click", "dblclick"]) g.addEventListener(type, (e) => e.stopPropagation());
+  g.addEventListener("pointerdown", (e) => {
+    e.stopPropagation();
+    if ((e as PointerEvent).button === 0) pin.toggle(); // on the press: the drawing is rebuilt when the pointer moves, and a click is lost with its element
+  });
+  return g;
 }

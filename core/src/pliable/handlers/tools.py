@@ -5,7 +5,7 @@ import time
 from OCP.BRep import BRep_Builder
 from OCP.TopoDS import TopoDS_Compound
 
-from .. import diagnostics, dimedit, interaction, recipes
+from .. import diagnostics, dimedit, interaction, pinneddims, recipes
 from ..measure import measure
 from ..mergememo import carry_memo
 from ..mirrormode import mirror_result
@@ -123,7 +123,9 @@ class ToolHandlers:
         body_kind, ordered = tool.body_kind, tool.keeps_body_order
         change = self._recipe_change(tool, topology, selection, request.get("params") or {}, result)
         names = copy_namer(topology, result) if result.copies else None  # a Copy run: the new bodies are named like Duplicate names them
-        target = document.commit(result.shape, body_kind, ordered, names=names, change=change) if commit else document.preview(result.shape, body_kind, ordered, change=change, names=names)
+        pinned_before = document.pinned_list()
+        pinned_dims = pinneddims.follow(topology, document.preview(result.shape, body_kind, ordered, change=change, names=names), result, pinned_before) if pinned_before else []
+        target = document.commit(result.shape, body_kind, ordered, names=names, change=change, pinned=pinned_dims if pinned_before else None) if commit else document.preview(result.shape, body_kind, ordered, change=change, names=names)
         target.merged = result.merged
         if was_merged:
             carry_memo(topology, target)
@@ -146,6 +148,10 @@ class ToolHandlers:
         interact = interaction.report(tool, topology, request_selection)
         if interact is not None:
             extra["interact"] = interact
+        if not commit and pinned_before:
+            extra["pinned"] = [pinneddims.describe(target, entry) for entry in pinned_dims]  # where they are on the previewed model
+        if commit and len(pinned_dims) < len(pinned_before):
+            extra["pinned_note"] = pinneddims.dropped_note(len(pinned_before) - len(pinned_dims))  # for the status line
         if result.notice:
             extra["notice"] = result.notice  # a plain note for the status line (a subtract that removes nothing, a stretch that made a face free-form)
         if not commit:

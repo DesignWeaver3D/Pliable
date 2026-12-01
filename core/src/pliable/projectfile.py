@@ -2,7 +2,8 @@
 
 Layout (format 1):
   project.json  {"kind": "pliable-project", "format": 1, "name": ..., "model": "model.brep",
-                 "objects": {"bodies": [...], "sketches": [...], "sketch_next": n, ...future types...}}
+                 "objects": {"bodies": [...], "sketches": [...], "sketch_next": n, "pinned_dimensions": [...],
+                             ...future types...}}
   model.brep    the whole model as one native BREP compound
 
 `objects` is an open map from an object type to its data. Types this release does not know are
@@ -23,12 +24,13 @@ from OCP.BRepTools import BRepTools
 from OCP.TopoDS import TopoDS_Shape
 
 from . import bodies as body_ids
+from . import pinneddims
 from .bodies import BodyState
 
 FORMAT = 1
 KIND = "pliable-project"
 EXTENSION = ".plbl"
-KNOWN_OBJECTS = ("bodies", "sketches", "sketch_next", "datums", "datum_next", "mirror")  # the rest of `objects` is carried through untouched
+KNOWN_OBJECTS = ("bodies", "sketches", "sketch_next", "datums", "datum_next", "mirror", "pinned_dimensions", "pinned_dimension_next")  # the rest of `objects` is carried through untouched
 
 
 class ProjectFileError(ValueError):
@@ -46,6 +48,8 @@ class Project:
     datum_next: int = 1
     mirror: dict | None = None  # mirror modeling mode: {name, plane} while on
     other: dict = field(default_factory=dict)  # object types this release does not know, kept for saving again
+    pinned: list[dict] = field(default_factory=list)  # pinned dimensions (see pinneddims.py)
+    pinned_next: int = 1
 
 
 def _brep_bytes(shape: TopoDS_Shape) -> bytes:
@@ -82,6 +86,8 @@ def pack(project: Project) -> bytes:
     objects["datums"] = project.datums
     objects["datum_next"] = project.datum_next
     objects["mirror"] = project.mirror
+    objects["pinned_dimensions"] = project.pinned
+    objects["pinned_dimension_next"] = project.pinned_next
     manifest = {"kind": KIND, "format": FORMAT, "name": project.name, "model": "model.brep", "objects": objects}
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -104,6 +110,7 @@ def unpack(data: bytes) -> Project:
     objects = manifest.get("objects") or {}
     try:
         bodies = BodyState.from_json(objects["bodies"]) if "bodies" in objects else None
+        pinned = pinneddims.from_json(objects.get("pinned_dimensions"))
         shape = _brep_shape(model)
     except (KeyError, TypeError, ValueError) as e:
         raise ProjectFileError("The project file is damaged") from e
@@ -117,4 +124,6 @@ def unpack(data: bytes) -> Project:
         int(objects.get("datum_next") or 1),
         objects.get("mirror") or None,
         {k: v for k, v in objects.items() if k not in KNOWN_OBJECTS},
+        pinned,
+        int(objects.get("pinned_dimension_next") or 1),
     )
