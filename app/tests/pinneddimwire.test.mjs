@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPinnedDims } from "../src/pinneddimwire.ts";
 
-const entry = { id: 3, value: 40, intact: true, points: [[20, 0, 0], [-20, 0, 0]] };
+const entry = { id: 3, kind: "distance", value: 40, intact: true, points: [[20, 0, 0], [-20, 0, 0]] };
 
 function wired(hidden = false) {
   const sent = [];
@@ -20,7 +20,7 @@ test("unpinning names the dimension as pin_id, never as id or type, which belong
 
 test("pinning a measured dimension sends the selection", () => {
   const { pins, sent } = wired();
-  const [dim] = pins.decorateMeasured([{ kind: "linear", text: "30", points: [], edit: { kind: "edge_length", value: 30, canFlip: true } }]);
+  const [dim] = pins.decorateMeasured([{ kind: "linear", text: "30", points: [], pinnable: true, edit: { kind: "edge_length", value: 30, canFlip: true } }]);
   dim.pin.toggle();
   assert.deepEqual(sent, [{ kind: "pin_add", args: { selection: { edges: [7] } } }]);
 });

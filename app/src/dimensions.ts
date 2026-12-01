@@ -54,6 +54,8 @@ export interface Dimension {
   /** Tags: other world directions to try, in order, when the outward place is taken by another mark. */
   alternatives?: number[][];
   selected?: boolean;
+  /** True on a measured 3D dimension the core can pin (it can find what it measures again after edits). */
+  pinnable?: boolean;
   /** The id of the pinned dimension this one shows (3D dimensions only). */
   pinned?: number | null;
   /** A pin drawn before the value: an outline on a dimension that can be pinned, filled on a pinned one; a click on it runs `toggle`. */

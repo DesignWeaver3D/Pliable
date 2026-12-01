@@ -1,181 +1,200 @@
-"""Pinned dimensions: a distance between two flat faces that stays on screen after the selection is gone.
+"""Pinned dimensions: a measured dimension that stays on screen after the selection is gone.
 
 A pinned dimension is a plain dict stored with each document state, so it travels with undo and redo:
 
-    {"id": 3, "value": 40.0, "anchor": [x, y, z], "ends": [{"origin": [x, y, z], "normal": [x, y, z]}, {...}]}
+    {"id": 3, "kind": "distance", "value": 40.0, "anchor": [x, y, z], "ends": [reference, ...]}
 
-`anchor` is where the dimension is drawn from: an end of the edge it was pinned on, or the middle of its first face.
+`kind` says what is measured between the references in `ends` (see pinrefs.py for a reference):
 
-Each end is the plane of a flat face with the face's outward normal, not a face id: ids change with every edit, a
-plane does not change until that face itself is moved. A pin only shows a value; it never stops an edit. After a tool
-has run, `follow` finds every end again on the result: an end that moved takes the dimension with it and the value
-changes, and a whole-body move carries the dimension along. A dimension whose end is gone, or cannot be told apart
-from other faces that moved, is dropped with that edit (Undo brings it back).
+    distance     two planes: the distance between two flat faces, or the length of a straight edge between them
+    diameter     one axis: the diameter of a whole round wall (a hole or boss)
+    radius       one axis: the radius of a part of one (a fillet)
+    centres      two axes: the distance between the centers of two holes or bosses
+    centre_face  an axis and a plane: the distance from the center of a hole or boss to a flat face
 
-The dicts are written to project and autosave files as they are (`from_json` checks them when a file is read).
+`anchor` is where a distance is drawn from: an end of the edge it was pinned on, or the middle of its first face.
 
-Limits: planes are matched across the whole model (not per body); an end follows a moved face only when no other face
-is left on its old plane; and only tool runs are followed (after another kind of change a dimension whose face is gone
-is not drawn, and the next tool run drops it).
+A pin only shows a value; it never stops an edit. After a tool has run, `follow` finds every reference again on the
+result and the dimension takes the new value; a whole-body move carries it along. A dimension with a reference that is
+gone, or cannot be told apart from other faces that changed, is dropped with that edit (Undo brings it back).
+
+The dicts are written to project and autosave files as they are (`from_json` checks them when a file is read; an entry
+without a kind is a distance).
+
+Limits: references are matched across the whole model (not per body); a plane follows a moved face only when no other
+face is left on it; and only tool runs are followed (after another kind of change a dimension whose face is gone is
+not drawn, and the next tool run drops it).
 """
 
 from OCP.Bnd import Bnd_Box
 from OCP.BRepAdaptor import BRepAdaptor_Curve, BRepAdaptor_Surface
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepTools import BRepTools
+from OCP.GeomAbs import GeomAbs_Circle, GeomAbs_Line
 from OCP.TopAbs import TopAbs_FACE
 from OCP.TopoDS import TopoDS
-from OCP.gp import gp_Dir, gp_Pnt, gp_Trsf
+from OCP.gp import gp_Pnt
 
-from . import dimedit
-from .ops import OperationError, OpResult, planar_normal
+from . import dimedit, pinrefs
+from .measure import _cylinder_dims
+from .ops import OperationError, OpResult
+from .pinrefs import added, between, dot, length, scaled
 from .tools import Selection
 from .topology import Topology
 
 TOLERANCE = 1e-6
-
-Vector = tuple[float, float, float]
-
-
-def _dot(a, b) -> float:
-    return sum(x * y for x, y in zip(a, b))
+SHAPES = {"distance": ("plane", "plane"), "diameter": ("axis",), "radius": ("axis",), "centres": ("axis", "axis"), "centre_face": ("axis", "plane")}
+DRAWN = {"distance": "linear", "diameter": "diameter", "radius": "radius", "centres": "linear", "centre_face": "linear"}  # the kind of measured dimension each is shown as
+NOT_PINNABLE = "this dimension cannot be pinned: only a distance between flat faces, a straight edge's length, a diameter, a fillet radius, or a distance from a hole's center"
 
 
-def _scaled(v, k: float) -> Vector:
-    return (v[0] * k, v[1] * k, v[2] * k)
-
-
-def _added(a, b) -> list[float]:
-    return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-
-
-def _same_vector(a, b) -> bool:
-    return all(abs(x - y) < TOLERANCE for x, y in zip(a, b))
-
-
-def _vector(value) -> list[float]:
-    if not isinstance(value, list) or len(value) != 3:
-        raise ValueError("a pinned dimension needs three numbers for a point or a direction")
-    return [float(v) for v in value]
+def _shape_of(ends: list[dict]) -> tuple:
+    return tuple("axis" if pinrefs.is_axis(end) else "plane" for end in ends)
 
 
 def from_json(data) -> list[dict]:
     """The pinned dimensions read from a file, checked; raises ValueError, KeyError or TypeError when they are damaged."""
     pinned = []
     for entry in data or []:
-        ends = [{"origin": _vector(end["origin"]), "normal": _vector(end["normal"])} for end in entry["ends"]]
-        if len(ends) != 2:
-            raise ValueError("a pinned dimension has two ends")
-        pinned.append({"id": int(entry["id"]), "value": float(entry["value"]), "anchor": _vector(entry["anchor"]), "ends": ends})
+        kind = str(entry.get("kind", "distance"))
+        ends = [pinrefs.from_json(end) for end in entry["ends"]]
+        if _shape_of(ends) != SHAPES[kind]:
+            raise ValueError("a pinned dimension's ends do not fit its kind")
+        pinned.append({"id": int(entry["id"]), "kind": kind, "value": float(entry["value"]), "anchor": pinrefs.vector(entry["anchor"]), "ends": ends})
     if len({entry["id"] for entry in pinned}) != len(pinned):
         raise ValueError("two pinned dimensions share an id")
     return pinned
 
 
-def end_of(face) -> dict:
-    """The plane of a flat face as an end of a pinned dimension."""
-    normal = planar_normal(face)
-    if normal is None:
-        raise OperationError("a pinned dimension needs flat faces")
-    origin = BRepAdaptor_Surface(face).Plane().Location()
-    return {"origin": [origin.X(), origin.Y(), origin.Z()], "normal": [normal.X(), normal.Y(), normal.Z()]}
+def value_of(pinned: dict) -> float:
+    """What the dimension measures now, from its references alone."""
+    ends = pinned["ends"]
+    if pinned["kind"] == "diameter":
+        return 2 * ends[0]["radius"]
+    if pinned["kind"] == "radius":
+        return ends[0]["radius"]
+    if pinned["kind"] == "centres":
+        return length(between(ends[0]["origin"], ends[1]["origin"]))
+    plane = ends[1]  # distance: plane to plane; centre_face: center to plane
+    return abs(dot(between(plane["origin"], ends[0]["origin"]), plane["normal"]))
 
 
-def _offset(end: dict, face) -> float | None:
-    """How far the plane of `face` lies from `end` along the end's normal, or None when it does not face the same way."""
-    normal = planar_normal(face)
-    if normal is None or _dot((normal.X(), normal.Y(), normal.Z()), end["normal"]) < 1 - TOLERANCE:
-        return None
-    at = BRepAdaptor_Surface(face).Plane().Location()
-    return _dot((at.X() - end["origin"][0], at.Y() - end["origin"][1], at.Z() - end["origin"][2]), end["normal"])
-
-
-def faces_on(topology: Topology, end: dict) -> list[int]:
-    """Ids of the faces that lie on the plane of `end` and face the same way."""
-    return [i for i, face in topology.faces() if (d := _offset(end, face)) is not None and abs(d) < TOLERANCE]
-
-
-def distance(pinned: dict) -> float:
-    a, b = pinned["ends"]
-    return abs(_dot([q - p for p, q in zip(a["origin"], b["origin"])], a["normal"]))
-
-
-def _end_faces(topology: Topology, selection: Selection) -> list[int]:
-    """The two flat faces a selection's distance is measured between: two selected faces, or the faces at the ends of one straight edge."""
-    if len(selection.faces) == 2 and not selection.edges:
-        dimedit.plan(topology, selection, "face_distance")  # raises unless they are flat and parallel
-        return list(selection.faces)
-    if len(selection.edges) == 1 and not selection.faces:
-        return [dimedit.plan(topology, selection, "edge_length", flip).selection["faces"][0] for flip in (False, True)]
-    raise OperationError("only the distance between two flat faces, or the length of a straight edge, can be pinned")
-
-
-def _anchor(topology: Topology, selection: Selection, first_face: int) -> Vector:
-    """Where a new pinned dimension is drawn from: the start of the selected edge, else the middle of its first face."""
-    if selection.edges:
-        curve = BRepAdaptor_Curve(topology.edge(selection.edges[0]))
-        at = curve.Value(curve.FirstParameter())
-        return (at.X(), at.Y(), at.Z())
-    return _centre(topology.face(first_face))
-
-
-def make(topology: Topology, selection: Selection, pin_id: int) -> dict:
-    """A pinned dimension for the selection at its present value."""
-    faces = _end_faces(topology, selection)
-    ends = [end_of(topology.face(i)) for i in faces]
-    pinned = {"id": pin_id, "value": 0.0, "anchor": list(_anchor(topology, selection, faces[0])), "ends": ends}
-    pinned["value"] = distance(pinned)
-    return pinned
-
-
-def matching(topology: Topology, selection: Selection, pinned: list[dict]) -> int | None:
-    """The id of the pinned dimension that measures the same two planes as the selection, or None."""
-    try:
-        ends = [end_of(topology.face(i)) for i in _end_faces(topology, selection)]
-    except OperationError:
-        return None
-    for entry in pinned:
-        for mine in (ends, ends[::-1]):
-            if all(_same_plane(a, b) for a, b in zip(mine, entry["ends"])):
-                return entry["id"]
-    return None
-
-
-def _same_plane(a: dict, b: dict) -> bool:
-    return _dot(a["normal"], b["normal"]) > 1 - TOLERANCE and abs(_dot([q - p for p, q in zip(a["origin"], b["origin"])], a["normal"])) < TOLERANCE
-
-
-def intact(topology: Topology, pinned: dict) -> bool:
-    """True when both ends are found on the model."""
-    return all(faces_on(topology, end) for end in pinned["ends"])
-
-
-def _centre(face) -> Vector:
+def _centre(face) -> list[float]:
     box = Bnd_Box()
     BRepBndLib.AddOptimal_s(face, box, False, False)
     lo, hi = box.CornerMin(), box.CornerMax()
-    return ((lo.X() + hi.X()) / 2, (lo.Y() + hi.Y()) / 2, (lo.Z() + hi.Z()) / 2)
+    return [(lo.X() + hi.X()) / 2, (lo.Y() + hi.Y()) / 2, (lo.Z() + hi.Z()) / 2]
+
+
+def _edge_ends(topology: Topology, selection: Selection) -> tuple[str, list[dict], list[float]]:
+    """Kind, references and anchor for one selected edge: a straight edge between two flat faces, or the rim of a round wall."""
+    edge = topology.edge(selection.edges[0])
+    curve = BRepAdaptor_Curve(edge)
+    if curve.GetType() == GeomAbs_Line:
+        faces = [dimedit.plan(topology, selection, "edge_length", flip).selection["faces"][0] for flip in (False, True)]
+        start = curve.Value(curve.FirstParameter())
+        return "distance", [pinrefs.plane_of(topology.face(i)) for i in faces], [start.X(), start.Y(), start.Z()]
+    if curve.GetType() == GeomAbs_Circle:
+        walls = [axis for face in topology.edge_faces(edge) if (axis := pinrefs.axis_of(face)) is not None and abs(axis["radius"] - curve.Circle().Radius()) < TOLERANCE]
+        if len(walls) == 1:
+            return ("diameter" if walls[0]["full"] else "radius"), walls, walls[0]["origin"]
+    raise OperationError(NOT_PINNABLE)
+
+
+def _face_ends(topology: Topology, selection: Selection) -> tuple[str, list[dict], list[float]]:
+    """Kind, references and anchor for one or two selected faces."""
+    faces = [topology.face(i) for i in selection.faces]
+    axes = [pinrefs.axis_of(face) for face in faces]
+    if len(faces) == 1 and axes[0] is not None:
+        return ("diameter" if axes[0]["full"] else "radius"), axes, axes[0]["origin"]
+    if len(faces) == 2 and all(axis is not None and axis["full"] for axis in axes):
+        return "centres", axes, axes[0]["origin"]
+    if len(faces) == 2 and any(axis is not None and axis["full"] for axis in axes) and any(axis is None for axis in axes):
+        round_one, flat = (0, 1) if axes[0] is not None else (1, 0)
+        return "centre_face", [axes[round_one], pinrefs.plane_of(faces[flat])], axes[round_one]["origin"]
+    if len(faces) == 2 and all(axis is None for axis in axes):
+        dimedit.plan(topology, selection, "face_distance")  # raises unless they are flat and parallel
+        return "distance", [pinrefs.plane_of(face) for face in faces], _centre(faces[0])
+    raise OperationError(NOT_PINNABLE)
+
+
+def make(topology: Topology, selection: Selection, pin_id: int) -> dict:
+    """A pinned dimension for the selection at its present value; OperationError when the selection has none that can be pinned."""
+    if selection.vertices or selection.bodies or bool(selection.faces) == bool(selection.edges) or len(selection.edges) > 1 or len(selection.faces) > 2:
+        raise OperationError(NOT_PINNABLE)
+    kind, ends, anchor = _edge_ends(topology, selection) if selection.edges else _face_ends(topology, selection)
+    pinned = {"id": pin_id, "kind": kind, "value": 0.0, "anchor": list(anchor), "ends": ends}
+    pinned["value"] = value_of(pinned)
+    return pinned
+
+
+def _same(a: dict, b: dict) -> bool:
+    """True when two pinned dimensions measure the same thing between the same references, in either order."""
+    if a["kind"] != b["kind"]:
+        return False
+    return any(all(pinrefs.same(x, y) for x, y in zip(ends, b["ends"])) for ends in (a["ends"], a["ends"][::-1]))
+
+
+def matching(topology: Topology, selection: Selection, pinned: list[dict]) -> int | None:
+    """The id of the pinned dimension that measures what the selection's dimension does, or None."""
+    try:
+        mine = make(topology, selection, 0)
+    except OperationError:
+        return None
+    return next((entry["id"] for entry in pinned if _same(mine, entry)), None)
+
+
+def mark_measured(topology: Topology, selection: Selection, dimensions: list[dict], pinned: list[dict]) -> None:
+    """Mark the measured dimension of a selection that can be pinned (`pinnable`), with the id of its pin when it has one (`pinned`), in place."""
+    try:
+        mine = make(topology, selection, 0)
+    except OperationError:
+        return
+    for dim in dimensions:
+        if dim["kind"] == DRAWN[mine["kind"]] and len(dim["points"]) == 2 and abs(length(between(*dim["points"])) - mine["value"]) < TOLERANCE:
+            dim["pinnable"] = True
+            dim["pinned"] = next((entry["id"] for entry in pinned if _same(mine, entry)), None)
+            return
+
+
+def intact(topology: Topology, pinned: dict) -> bool:
+    """True when every reference is found on the model."""
+    return all(pinrefs.found(topology, end) for end in pinned["ends"])
+
+
+def _round_points(topology: Topology, axis: dict) -> list[list[float]]:
+    """The two points a diameter or radius is drawn between, on the round face itself."""
+    face = pinrefs.nearest_face(topology, axis)
+    surface = BRepAdaptor_Surface(face)
+    return _cylinder_dims(surface, surface.Cylinder(), not axis["full"], *BRepTools.UVBounds_s(face))[0]["points"]
+
+
+def _points(topology: Topology, pinned: dict) -> list[list[float]]:
+    """The two points to draw the dimension between."""
+    ends = pinned["ends"]
+    if pinned["kind"] in ("diameter", "radius"):
+        return _round_points(topology, ends[0])
+    if pinned["kind"] == "centres":
+        return [ends[0]["origin"], ends[1]["origin"]]
+    if pinned["kind"] == "centre_face":
+        centre, plane = ends[0]["origin"], ends[1]
+        return [centre, added(centre, scaled(plane["normal"], -dot(between(plane["origin"], centre), plane["normal"])))]
+    a, b = ends
+    start = added(pinned["anchor"], scaled(a["normal"], dot(between(pinned["anchor"], a["origin"]), a["normal"])))  # the anchor, on the first plane
+    return [start, added(start, scaled(a["normal"], dot(between(start, b["origin"]), a["normal"])))]
 
 
 def describe(topology: Topology, pinned: dict) -> dict:
-    """The pinned dimension for the page: its id, its value, whether both ends are found, and the two points to draw it between."""
-    a, b = pinned["ends"]
-    anchor = pinned["anchor"]
-    start = _added(anchor, _scaled(a["normal"], _dot([q - p for p, q in zip(anchor, a["origin"])], a["normal"])))  # the anchor, on the first plane
-    gap = _dot([q - p for p, q in zip(start, b["origin"])], a["normal"])
-    return {"id": pinned["id"], "value": pinned["value"], "intact": intact(topology, pinned), "points": [start, _added(start, _scaled(a["normal"], gap))]}
-
-
-def _transformed(end: dict, trsf: gp_Trsf) -> dict:
-    origin = gp_Pnt(*end["origin"]).Transformed(trsf)
-    normal = gp_Dir(*end["normal"]).Transformed(trsf)
-    return {"origin": [origin.X(), origin.Y(), origin.Z()], "normal": [normal.X(), normal.Y(), normal.Z()]}
+    """The pinned dimension for the page: its id, kind and value, whether its references are found, and the two points to draw it between."""
+    found = intact(topology, pinned)
+    return {"id": pinned["id"], "kind": pinned["kind"], "value": pinned["value"], "intact": found, "points": _points(topology, pinned) if found else []}
 
 
 def _carried(after: Topology, pinned: dict, moved: dict) -> dict:
-    """`pinned` after a whole-body move: its ends moved with the body that carries them, when they are found there."""
+    """`pinned` after a whole-body move: its references moved with the body that carries them, when they are found there."""
     for trsf in moved.values():
         anchor = gp_Pnt(*pinned["anchor"]).Transformed(trsf)
-        candidate = {**pinned, "anchor": [anchor.X(), anchor.Y(), anchor.Z()], "ends": [_transformed(end, trsf) for end in pinned["ends"]]}
+        candidate = {**pinned, "anchor": [anchor.X(), anchor.Y(), anchor.Z()], "ends": [pinrefs.transformed(end, trsf) for end in pinned["ends"]]}
         if intact(after, candidate):
             return candidate
     return pinned
@@ -186,54 +205,22 @@ def _faces(shapes: list) -> list:
     return [TopoDS.Face(shape) for shape in shapes if shape.ShapeType() == TopAbs_FACE]
 
 
-def _new_offsets(before: Topology, faces: list, end: dict) -> set[float]:
-    """Offsets along the end's normal of the planes among `faces` that no face of `before` lay on."""
-    old = {round(d, 6) for _, face in before.faces() if (d := _offset(end, face)) is not None}
-    return {round(d, 6) for face in faces if (d := _offset(end, face)) is not None} - old
-
-
-def _new_planes(before: Topology, after: Topology, tracked: list, end: dict) -> set[float]:
-    """Where a missing end may have gone: the offsets of the new planes among the faces the tool tracked, else among
-    all faces of the result. One offset is the answer; none means the face is gone; several cannot be told apart."""
-    for faces in (_faces(tracked), [face for _, face in after.faces()]):
-        offsets = _new_offsets(before, faces, end)
-        if offsets:
-            return offsets
-    return set()
-
-
-def _moved_end(end: dict, move: Vector) -> dict:
-    return {"origin": _added(end["origin"], move), "normal": list(end["normal"])}
-
-
-def _shifted(pinned: dict, moves: list[Vector]) -> dict:
-    """`pinned` with each end moved by its vector; the anchor goes with the first end."""
-    return {**pinned, "anchor": _added(pinned["anchor"], moves[0]), "ends": [_moved_end(end, move) for end, move in zip(pinned["ends"], moves)]}
-
-
-def _shift(before: Topology, after: Topology, tracked: list, end: dict) -> float | None:
-    """How far `end` moved along its normal (0 when a face is still found on it); None when it is gone or cannot be traced."""
-    if faces_on(after, end):
-        return 0.0
-    offsets = _new_planes(before, after, tracked, end)
-    return offsets.pop() if len(offsets) == 1 else None
-
-
 def _settled(before: Topology, after: Topology, tracked: list, pinned: dict) -> dict | None:
-    """One pinned dimension on the result, with its ends where they are now and the value between them; None when an end is lost."""
-    shifts = [_shift(before, after, tracked, end) for end in pinned["ends"]]
-    if any(shift is None for shift in shifts):
+    """One pinned dimension on the result, with its references where they are now and the value between them; None when one is lost."""
+    ends = [pinrefs.followed(before, after, tracked, end) for end in pinned["ends"]]
+    if any(end is None for end in ends):
         return None
-    moved = _shifted(pinned, [_scaled(end["normal"], shift) for end, shift in zip(pinned["ends"], shifts)])
-    return {**moved, "value": distance(moved)}
+    anchor = added(pinned["anchor"], between(pinned["ends"][0]["origin"], ends[0]["origin"]))  # the anchor goes with the first reference
+    moved = {**pinned, "anchor": anchor, "ends": ends}
+    return {**moved, "value": value_of(moved)}
 
 
 def follow(before: Topology, after: Topology, result: OpResult, pinned: list[dict]) -> list[dict]:
     """The pinned dimensions as they are on a tool's result (`after`): each follows its faces and takes the new value.
 
-    A whole-body move carries a dimension along. One whose end is gone from the result, cannot be traced on it, or was
-    already missing before the tool ran, is left out."""
-    tracked = list(result.tracked_faces)
+    A whole-body move carries a dimension along. One with a reference that is gone from the result, cannot be traced on
+    it, or was already missing before the tool ran, is left out."""
+    tracked = _faces(list(result.tracked_faces))
     held = []
     for entry in pinned:
         if not intact(before, entry):

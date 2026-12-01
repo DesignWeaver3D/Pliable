@@ -9,7 +9,7 @@ class PinnedHandlers:
     """Session methods for pinned dimensions: pinning the dimension of a selection so it stays on screen, and removing a pin."""
 
     def _pin_edit(self, request: dict, kind: str) -> bytes:
-        """Pin the dimension of the selection (two flat faces, or a straight edge), or remove a pinned dimension by id."""
+        """Pin the dimension of the selection (see pinneddims.py for the kinds), or remove a pinned dimension by id."""
         document = self._require_document()
         entries = document.pinned_list()
         if kind == "pin_remove":
