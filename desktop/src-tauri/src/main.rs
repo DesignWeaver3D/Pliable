@@ -12,7 +12,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::webview::DownloadEvent;
-use tauri::{Manager, RunEvent, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 const HOST: &str = "127.0.0.1";
@@ -162,6 +162,12 @@ fn js_string(message: &str) -> String {
     out
 }
 
+/// The script that loads the core's page in place of the loading page, so the loading page is not left in the window's
+/// history: a key or gesture that goes back (Backspace in the macOS webview) then has nothing to return to.
+fn open_page_script(port: u16) -> String {
+    format!("location.replace({})", js_string(&format!("http://{HOST}:{port}/")))
+}
+
 /// Wait for the core to accept connections, then load its page; report a core that exits or never starts.
 fn open_when_ready(app: tauri::AppHandle, window: WebviewWindow, port: u16) {
     std::thread::spawn(move || {
@@ -169,8 +175,7 @@ fn open_when_ready(app: tauri::AppHandle, window: WebviewWindow, port: u16) {
         let started = Instant::now();
         loop {
             if TcpStream::connect_timeout(&address, Duration::from_millis(300)).is_ok() {
-                let url = Url::parse(&format!("http://{HOST}:{port}/")).expect("valid url");
-                if let Err(e) = window.navigate(url) {
+                if let Err(e) = window.eval(&open_page_script(port)) {
                     show_error(&window, &format!("Cannot open the app: {e}"));
                 }
                 return;
@@ -656,6 +661,11 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         folder
+    }
+
+    #[test]
+    fn the_page_replaces_the_loading_page_in_the_history() {
+        assert_eq!(open_page_script(8770), format!("location.replace(\"http://{HOST}:8770/\")"));
     }
 
     #[test]

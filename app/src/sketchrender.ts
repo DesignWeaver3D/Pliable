@@ -12,7 +12,7 @@ import { FREE_COLOR, freeParts } from "./sketchfreedom.ts";
 import { dimensionMenu, dragDimension, driveAndEdit, editInline, markMenu, selectDimension } from "./sketchdimactions.ts";
 import { outsideGeometry } from "./sketchrefresh.ts";
 import { renderPanel } from "./sketchpanel.ts";
-import type { SketchMode } from "./sketch.ts";
+import type { SketchMode } from "./sketch.ts";
 
 const CONSTRUCTION_DASH_PX = 8;
 const CONSTRUCTION_GAP_PX = 5;
@@ -43,6 +43,7 @@ export function onFrame(mode: SketchMode) {
 export function lightUp(mode: SketchMode, c: M.SketchConstraint | null) {
   const ids = c ? [...(c.entities ?? []), ...(c.entity !== undefined ? [c.entity] : [])] : [];
   const points = c ? [...(c.points ?? []), ...(c.point !== undefined ? [c.point] : [])] : [];
+  mode.hoveredConstraint = c?.id ?? null;
   mode.highlight = [...points.map((id) => ({ kind: "point" as const, id })), ...ids.map((id) => ({ kind: "entity" as const, id }))];
   renderSketch(mode, false); // keep the panel: rebuilding it under the pointer would end the hover
 }
@@ -93,10 +94,10 @@ export function renderSketch(mode: SketchMode, panel = true) {
     const c = mode.s.constraints.find((x) => x.id === d.constraint);
     if (!c) return d;
     const drag = (e: PointerEvent) => dragDimension(mode, c.id, e);
-    const marked = { selected: mode.selectedDimensions.has(c.id), reference: !!c.reference, select: (e: MouseEvent) => selectDimension(mode, c.id, e.shiftKey || e.ctrlKey || e.metaKey), menu: (e: MouseEvent) => void dimensionMenu(mode, c.id, e) };
+    const marked = { selected: mode.selectedDimensions.has(c.id) || mode.hoveredConstraint === c.id, reference: !!c.reference, select: (e: MouseEvent) => selectDimension(mode, c.id, e.shiftKey || e.ctrlKey || e.metaKey), menu: (e: MouseEvent) => void dimensionMenu(mode, c.id, e) };
     return !c.reference && c.value !== undefined ? { ...d, ...marked, drag, activate: (at: { x: number; y: number }) => editInline(mode, c.id, at) } : { ...d, ...marked, drag, ...(c.reference && c.value !== undefined ? { activate: (at: { x: number; y: number }) => void driveAndEdit(mode, c.id, at) } : {}) };
   });
-  mode.overlay.set([...dimensions, ...(mode.showMarks ? M.constraintMarks({ ...mode.s, constraints: [...mode.s.constraints, ...Co.sharedMarks(mode.s)] }).map((m) => (m.constraint === undefined ? m : { ...m, selected: mode.selectedDimensions.has(m.constraint), select: (e: MouseEvent) => selectDimension(mode, m.constraint!, e.shiftKey || e.ctrlKey || e.metaKey), menu: (e: MouseEvent) => void markMenu(mode, m.constraint!, e) })) : []), ...liveDimensions(mode)]);
+  mode.overlay.set([...dimensions, ...(mode.showMarks ? M.constraintMarks({ ...mode.s, constraints: [...mode.s.constraints, ...Co.sharedMarks(mode.s)] }).map((m) => (m.constraint === undefined ? m : { ...m, selected: mode.selectedDimensions.has(m.constraint) || mode.hoveredConstraint === m.constraint, select: (e: MouseEvent) => selectDimension(mode, m.constraint!, e.shiftKey || e.ctrlKey || e.metaKey), menu: (e: MouseEvent) => void markMenu(mode, m.constraint!, e) })) : []), ...liveDimensions(mode)]);
   if (panel) renderPanel(mode);
   mode.onToolChange?.(); // the strip's constraint row follows the selection
 }

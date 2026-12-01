@@ -27,6 +27,7 @@ export interface PanelContext {
   resolve(): Promise<boolean>;
   render(panel?: boolean): void;
   lightUp(c: M.SketchConstraint | null): void;
+  selectConstraint(id: number, additive: boolean): void;
   editDimension(id: number): Promise<void>;
   toggleReference(id: number): Promise<void>;
   status(text: string, error?: boolean | "warn"): void;
@@ -175,6 +176,9 @@ export function buildConstraintList(ctx: PanelContext): HTMLElement {
     row.title = c.id < 0 ? "Drawn curves share this end point. Hover to see what it holds; the trash can splits it so each curve has its own end" : c.auto ? "Added by a drawing tool. Hover to see what it holds; the trash can removes it so the geometry moves freely" : "Hover to see what it holds; the bin removes it";
     row.addEventListener("pointerenter", () => ctx.lightUp(c));
     row.addEventListener("pointerleave", () => ctx.lightUp(null));
+    row.addEventListener("click", (e) => {
+      if (!(e.target as HTMLElement).closest("button")) ctx.selectConstraint(c.id, e.shiftKey || e.ctrlKey || e.metaKey); // the row's own buttons keep their jobs
+    });
     if (c.value !== undefined) {
       const edit = button("✎", () => void ctx.editDimension(c.id));
       edit.title = c.reference ? "Make this a driving dimension again" : "Change the value";
