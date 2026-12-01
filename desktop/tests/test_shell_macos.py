@@ -141,3 +141,18 @@ def test_save_writes_over_the_project_file_without_asking_again(may_take_focus: 
     app.answer_sheet("Cancel")
     ask_to_quit(app)
     app.wait_for_exit()
+
+
+def test_new_with_unsaved_work_asks_to_save_it_first(app: DesktopApp) -> None:
+    make_ready(app)
+    app.press("XY")
+    wait_until(lambda: app.has_button("Finish sketch"), "the sketch to open")
+    app.choose("File", "New")
+    wait_until(lambda: app.has_button("Close Anyway"), "the question about unsaved work")
+    app.press("Cancel")
+    wait_until(lambda: not app.has_button("Close Anyway"), "the question to close")
+    assert app.has_button("Finish sketch")
+    app.choose("File", "New")
+    wait_until(lambda: app.has_button("Close Anyway"), "the question about unsaved work")
+    app.press("Close Anyway")
+    wait_until(lambda: not app.has_button("Finish sketch"), "the new project")

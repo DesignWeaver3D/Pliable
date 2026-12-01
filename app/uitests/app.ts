@@ -5,7 +5,11 @@ import { expect, type Page } from "@playwright/test";
  *  firstrun.setup.ts). The core hands a reloaded page its previous session, so the sample is opened again to drop whatever
  *  an earlier test left: its edits and its undo history. */
 export async function openApp(page: Page): Promise<void> {
-  page.on("dialog", (dialog) => void dialog.accept()); // replacing an edited model asks first
+  // Closing a model with unsaved work asks first, in the page: close it anyway while the sample is opened.
+  const question = page.locator("#close-prompt");
+  await page.addLocatorHandler(question, async () => {
+    await question.getByRole("button", { name: "Close Anyway" }).click();
+  });
   await page.goto("/");
   await expect(page.locator("#status")).toContainText(/\d+ faces/);
   await page.getByRole("button", { name: "Got it" }).click();
@@ -15,6 +19,7 @@ export async function openApp(page: Page): Promise<void> {
   await expect(page.locator("#status")).toContainText(/bracket: \d+ faces/);
   if (await page.locator("#menupanel").isVisible()) await page.locator("#menubtn").click();
   await expect(page.locator("#menupanel")).toBeHidden();
+  await page.removeLocatorHandler(question);
 }
 
 /** The number of faces the status line reports for the model. */

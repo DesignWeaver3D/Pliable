@@ -42,6 +42,7 @@ import { MeasurePanel, type MeasureReply } from "./measure.ts";
 import { KeyRouter } from "./keyrouter.ts";
 import { HintLine } from "./hints.ts";
 import { exportAs as saveModel, installFileOpening } from "./filesave.ts";
+import { askUnsaved } from "./closeprompt.ts";
 import { takeSavedName } from "./shellsave.ts";
 import { installShellMenu, type FileCommandId, type MenuWindow } from "./shellmenu.ts";
 import { askApplyOrDiscard, isArrayTool } from "./arrayprompt.ts";
@@ -908,7 +909,7 @@ window.addEventListener("beforeunload", (e) => {
 
 installFileOpening(
   {
-    core, status, hasEdits: () => app.modelHistory.undo || sketch.active, setCommitted: (mesh, frame) => setCommitted(mesh as MeshData, frame),
+    core, status, closeCurrent, setCommitted: (mesh, frame) => setCommitted(mesh as MeshData, frame),
     documentReplaced: (project) => setProjectName(project),
     endTool: () => {
       if (toolPanel.isOpen) toolPanel.close(false); // an open tool form would be applied to the new model by the selection reset
@@ -930,7 +931,7 @@ $("export").addEventListener("click", () => exportAs("export_step", "step"));
 /** Save the project, and remember the state that was saved so leaving does not ask about it again. In the desktop app a
  *  project that has a file is written over that file without asking; `ask` (Save As) takes the name out of the title while
  *  saving, which makes the shell ask where to save. */
-async function saveProject(ask = false) {
+async function saveProject(ask = false): Promise<boolean> {
   const state = app.modelState;
   const name = projectName;
   if (ask) setProjectName(null);
@@ -938,10 +939,19 @@ async function saveProject(ask = false) {
   const savedAs = takeSavedName();
   if (!saved) {
     if (ask && projectName === null) setProjectName(name);
-    return;
+    return false;
   }
   app.savedState = state;
   setProjectName(savedAs ?? name);
+  return true;
+}
+/** Close the current model so another can take its place. Unsaved work asks first: save it (the model is closed only once
+ *  it is saved), close anyway, or cancel. With nothing unsaved there is no question. False when the model stays. */
+async function closeCurrent(): Promise<boolean> {
+  if (!unsavedWork()) return true;
+  const answer = await askUnsaved();
+  if (answer === "save") return saveProject();
+  return answer === "discard";
 }
 $("saveproject").addEventListener("click", () => saveProject());
 const exportCad = $("exportcad") as HTMLSelectElement;
@@ -962,11 +972,11 @@ exportMesh.addEventListener("change", () => {
   if (format) void exportMeshAs(format);
 });
 
-select.addEventListener("change", () => {
+select.addEventListener("change", async () => {
   const name = select.value;
   select.value = ""; // back to the prompt, so any sample (the first too) can be chosen again
   if (!name) return;
-  if (app.modelHistory.undo && !window.confirm("Opening a sample model replaces the current model and its undo history. Continue?")) return;
+  if (!(await closeCurrent())) return;
   loadedSample = name;
   setProjectName(null);
   load(name).catch((e) => (status.textContent = e.message));

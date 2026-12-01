@@ -57,8 +57,9 @@ export async function exportAs(core: FileCore, status: HTMLElement, baseName: st
 export interface OpenFileDeps {
   core: FileCore;
   status: HTMLElement;
-  /** Whether the model has edits (an enabled Undo): replacing it asks first. */
-  hasEdits(): boolean;
+  /** Close the current model before another takes its place: with unsaved work the person is asked to save it first.
+   *  False when they cancelled (or cancelled the save), and then nothing is replaced. */
+  closeCurrent(): Promise<boolean>;
   /** Show a mesh the core answered with as the committed model; `frame` fits the camera to it. */
   setCommitted(mesh: unknown, frame: boolean): void;
   /** Ends the open or armed tool without applying it (New Project does this before the state is reset). */
@@ -88,7 +89,7 @@ export function installFileOpening(d: OpenFileDeps, buttons: { open: HTMLElement
     inputs.step.value = "";
     if (!file) return;
     const mode = importAsNew ? "replace" : "add";
-    if (mode === "replace" && d.hasEdits() && !window.confirm("Opening a file as a new model replaces the current model and its undo history. Continue? (Use Import STEP to add the file to the current model instead.)")) return;
+    if (mode === "replace" && !(await d.closeCurrent())) return;
     try {
       d.status.textContent = `importing ${file.name}...`;
       const data = toBase64(new Uint8Array(await file.arrayBuffer()));
@@ -103,7 +104,7 @@ export function installFileOpening(d: OpenFileDeps, buttons: { open: HTMLElement
     }
   });
   buttons.newProject.addEventListener("click", async () => {
-    if (d.hasEdits() && !window.confirm("A new project replaces the current model and its undo history. Continue?")) return;
+    if (!(await d.closeCurrent())) return;
     d.endTool();
     try {
       d.setCommitted(await d.core.request("new_project"), true);
@@ -117,7 +118,7 @@ export function installFileOpening(d: OpenFileDeps, buttons: { open: HTMLElement
     const file = inputs.project.files?.[0];
     inputs.project.value = "";
     if (!file) return;
-    if (d.hasEdits() && !window.confirm("Opening a project replaces the current model and its undo history. Continue?")) return;
+    if (!(await d.closeCurrent())) return;
     try {
       d.status.textContent = `opening ${file.name}...`;
       const data = toBase64(new Uint8Array(await file.arrayBuffer()));
