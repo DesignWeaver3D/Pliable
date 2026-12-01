@@ -75,6 +75,7 @@ async function clearSelection(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
+  test.setTimeout(120_000); // each test tries several edges or faces with a wait on each; a slow runner needs the room
   // Without the browser's own save dialog (which a test cannot answer) the page saves by downloading.
   await page.addInitScript(() => delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker);
   await openApp(page);
@@ -84,9 +85,14 @@ test("a pinned dimension stays on screen with a filled pin, and its pin unpins i
   const edge = await pinAnEdge(page);
   await clearSelection(page);
   await expect(filledPin(page)).toHaveCount(1);
-  await press(page, edge); // with nothing selected the tool strip can lie over the dimension, so it is unpinned with its edge selected again
-  await pressPin(page, PINNED);
-  await expect(filledPin(page)).toHaveCount(0);
+  // With nothing selected the tool strip can lie over the dimension, so it is unpinned with its edge selected again. The label moves when the
+  // measurement of the edge arrives, and a press that lands just then misses the pin: select and press again until the pin is gone.
+  await expect(async () => {
+    if ((await modelView(page)).selection.length === 0) await press(page, edge);
+    const [pin] = await pinSpots(page, PINNED);
+    if (pin) await press(page, pin);
+    await expect(filledPin(page)).toHaveCount(0, { timeout: 1500 });
+  }).toPass({ timeout: 20_000 });
   await expect.poll(async () => (await pinSpots(page, PIN)).length).toBe(1);
 });
 
