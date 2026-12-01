@@ -44,10 +44,7 @@ class QueryHandlers:
             selection = Selection.from_json(request.get("selection"))
             result = measure(topology, selection, request.get("density"), request.get("densities"))
             dimedit.annotate(topology, selection, result)
-            pinned = self._require_document().pinned_list()
-            for dim in result["dimensions"] if pinned else []:
-                if (dim.get("edit") or {}).get("kind") in ("face_distance", "edge_length"):
-                    dim["pinned"] = pinneddims.matching(topology, selection, pinned)  # the id of the pinned dimension this one shows, if any
+            pinneddims.mark_measured(topology, selection, result["dimensions"], self._require_document().pinned_list())
             return result
         except KeyError as e:
             raise RequestError(e.args[0]) from e

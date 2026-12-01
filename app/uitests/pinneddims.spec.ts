@@ -5,7 +5,7 @@ const PIN = "Pin: keep this dimension on screen";
 const PINNED = "Pinned dimension: click to unpin it";
 
 type Spot = { x: number; y: number };
-type Picker = { __pliableTest: { pickAt(x: number, y: number): { kind: string; id: number } | null } };
+type Picker = { __pliableTest: { pickAt(x: number, y: number): { kind: string; id: number } | null; model(): { faces: { id: number }[] } | null; faceToScreen(id: number): Spot | null; faceNormalOnScreen(id: number, at: Spot): Spot | null } };
 
 const filledPin = (page: Page): Locator => page.locator(`svg g:has(> title:text-is('${PINNED}'))`);
 
@@ -134,4 +134,35 @@ test("pulling a face that a pinned dimension measures goes through, and the dime
   expect(after.filter((value) => !before.includes(value)), "one pinned value changed").toHaveLength(1);
   await page.locator("#undo").click();
   await expect.poll(() => pinnedValues(page)).toEqual(before);
+});
+
+/** A place to click on every curved face that can be reached now (a hole's wall, a fillet). */
+async function curvedFaceSpots(page: Page): Promise<Spot[]> {
+  return page.evaluate(() => {
+    const hook = (window as unknown as Picker).__pliableTest;
+    const out: { x: number; y: number }[] = [];
+    for (const face of hook.model()?.faces ?? []) {
+      const at = hook.faceToScreen(face.id);
+      if (at && !hook.faceNormalOnScreen(face.id, at) && document.elementFromPoint(at.x, at.y)?.tagName === "CANVAS") out.push(at);
+    }
+    return out;
+  });
+}
+
+test("a hole's diameter and a fillet's radius can be pinned and stay on screen", async ({ page }) => {
+  const wanted = new Set(["Ø", "R"]);
+  for (const at of await curvedFaceSpots(page)) {
+    await press(page, at);
+    const offered = await expect.poll(async () => (await pinSpots(page, PIN)).length, { timeout: 1000 }).toBe(1).then(() => true, () => false);
+    await page.getByRole("button", { name: "Got it" }).click({ timeout: 500 }).catch(() => undefined);
+    if (!offered) continue;
+    const sign = (await page.evaluate((text) => [...document.querySelectorAll("svg g > title")].find((t) => t.textContent === text)!.parentElement!.parentElement!.querySelector("text")!.textContent ?? "", PIN))[0];
+    if (!wanted.delete(sign)) continue;
+    await pressPin(page, PIN);
+    await expect(filledPin(page)).toHaveCount(2 - wanted.size);
+    if (wanted.size === 0) break;
+  }
+  expect([...wanted], "both a diameter and a radius were pinned").toEqual([]);
+  await clearSelection(page);
+  expect((await pinnedValues(page)).map((value) => value[0]).sort()).toEqual(["R", "Ø"]);
 });
