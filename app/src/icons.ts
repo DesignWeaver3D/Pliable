@@ -165,6 +165,7 @@ export const UI_ICONS: Record<string, string> = {
   edit: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" opacity=".45"/><path d="M4 20L20 4"/>',
+  pin: '<path d="M8.5 3.5h7"/><path d="M10 3.5v5.5l-3 4.5h10l-3-4.5V3.5z"/><path d="M12 13.5v7"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   unlock: '<rect x="5" y="11" width="14" height="9" rx="1.5" opacity=".6"/><path d="M8 11V8a4 4 0 0 1 7.5-2" opacity=".6"/>',
   isolate: '<circle cx="12" cy="12" r="3.2" fill="currentColor" fill-opacity=".4"/><path d="M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4"/>',

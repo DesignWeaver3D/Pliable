@@ -54,6 +54,10 @@ export interface Dimension {
   /** Tags: other world directions to try, in order, when the outward place is taken by another mark. */
   alternatives?: number[][];
   selected?: boolean;
+  /** The id of the pinned dimension this one shows (3D dimensions only). */
+  pinned?: number | null;
+  /** A pin drawn before the value: an outline on a dimension that can be pinned, filled on a pinned one; a click on it runs `toggle`. */
+  pin?: { on: boolean; toggle: () => void };
   select?: (e: MouseEvent) => void;
   menu?: (e: MouseEvent) => void;
 }
@@ -97,11 +101,31 @@ export class DimensionOverlay {
   /** Called when the dimensions are replaced while an inline editor is open (the selection changed under it). */
   onReset: (() => void) | null = null;
 
+  private own: Dimension[] = []; // the dimensions given to `set`; `dims` is these followed by `extra`
+  /** True when `set` was given exactly one dimension: a single click on its text then edits it. */
+  get single(): boolean {
+    return this.own.length === 1;
+  }
+  private extra: Dimension[] = [];
+
   set(dims: Dimension[]) {
     if (this.editing !== null) this.onReset?.();
-    this.dims = dims;
+    this.own = dims;
+    this.join();
+  }
+
+  /** Dimensions drawn after the ones given to `set` and left in place when those are replaced (the pinned dimensions of the model). */
+  setExtra(extra: Dimension[]) {
+    this.extra = extra;
+    this.join();
+  }
+
+  private join() {
+    const shown = new Set(this.own.map((d) => d.pinned)); // a pinned dimension the given ones already show is not drawn twice
+    const extra = this.extra.filter((d) => !shown.has(d.pinned));
+    this.dims = extra.length ? [...this.own, ...extra] : this.own;
     this.drawn = "";
-    if (dims.length === 0) this.svg.replaceChildren();
+    if (this.dims.length === 0) this.svg.replaceChildren();
   }
 
   /** Redraw for the current camera; called every frame, cheap when there is nothing to show. */
@@ -111,7 +135,7 @@ export class DimensionOverlay {
     const cam = this.camera();
     cam.updateMatrixWorld();
     // The pointer only matters to labels that dodge it; the interactive ones (editable or explained) stay put under it.
-    const dodging = this.dims.some((d) => !d.edit && !d.editNote && !d.activate && !d.drag && !d.select);
+    const dodging = this.dims.some((d) => !d.edit && !d.editNote && !d.activate && !d.drag && !d.select && !d.pin);
     const state = [...cam.matrixWorld.elements, ...(cam as THREE.PerspectiveCamera).projectionMatrix.elements, rect.width, rect.height, dodging ? this.pointer?.x : 0, dodging ? this.pointer?.y : 0, this.editing].join(",");
     if (state === this.drawn) return; // nothing moved: rebuilding the SVG every frame made it flicker
     this.drawn = state;

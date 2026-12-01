@@ -73,6 +73,7 @@ import { bodiesOf } from "./visibility.ts";
 import { createSelection } from "./selection.ts";
 import { SidePanel } from "./sidepanel.ts";
 import { createModelView } from "./modelview.ts";
+import { createPinnedDims } from "./pinneddimwire.ts";
 import { createItemDrag } from "./itemdrag.ts";
 import { createPushPullCard } from "./pushpullwire.ts";
 import { createHoleEditor, type HoleReply } from "./holeeditorcard.ts";
@@ -653,6 +654,7 @@ const { setSelection, selectionPayload, mappedSelection, showReadout } = createS
   get toolPanel() { return toolPanel; },
   get bodyList() { return bodyList; },
   renderChips, renderToolbar, renderSketchBar, settleOpenArray, dropPendingProfile, setChosenSketch, pickRow, refreshSelectionHandles, logOnce,
+  decorateMeasured: (dims) => pinnedDims.decorateMeasured(dims),
   selectionSettled() {
     const tool = waitingTool.take(fitsSelection); // the selection now fits the tool chosen before it
     if (tool) armTool(tool, "drawer");
@@ -678,7 +680,14 @@ const { show, syncHistoryButtons, setCommitted } = createModelView({
   onDatums: (list, mirror) => onDatums(list, mirror),
   onImages: (list) => onImages(list),
   setChosenSketch, setSelection,
+  onPinned: (pinned) => pinnedDims.onPinned(pinned),
   onHistoryChange: () => syncTitle(),
+});
+const pinnedDims = createPinnedDims({
+  overlay: dimensionOverlay,
+  request: (kind, args) => keptRequest(kind, args),
+  selection: () => selectionPayload(app.currentSels),
+  hidden: () => sketch.active,
 });
 
 async function load(name: string) {
