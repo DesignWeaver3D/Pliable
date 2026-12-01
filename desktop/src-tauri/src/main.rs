@@ -308,8 +308,9 @@ fn is_project(path: &Path) -> bool {
 }
 
 /// Where the downloaded project `temp` is saved without asking: over the project file the shell wrote last, when the
-/// page's title names that same file (`titled`) and its folder is still there. The page takes the name out of its title
-/// for Save As and changes it when another model is opened, and then the person is asked.
+/// page's title names that same file (`titled`) and its folder is still there. The page's title names a file only after
+/// the shell reported writing the model to it, and loses the name for Save As and when another model is opened (a file
+/// opened in the page could be another file of the same name); then the person is asked.
 #[cfg_attr(not(any(target_os = "linux", target_os = "macos")), allow(dead_code))]
 fn save_in_place(temp: &Path, titled: Option<&str>, written: Option<&Path>) -> Option<PathBuf> {
     let written = written?;

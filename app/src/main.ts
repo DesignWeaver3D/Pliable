@@ -77,6 +77,7 @@ import { modeGroupOf, modeGroupTools, modeHeader, MODE_MEMBERS } from "./modetoo
 import { keyNames } from "./platform.ts";
 import { createTestHook } from "./testhook.ts";
 import { hasUnsavedWork, pageTitle, projectBaseName } from "./unsaved.ts";
+import { type ProjectFile, afterSave, asking, openedFrom, titleName } from "./projectfile.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
 const status = $("status");
@@ -893,13 +894,13 @@ const PAGE_TITLE = document.title;
 const unsavedWork = () => hasUnsavedWork({ canUndo: app.modelHistory.undo, sketchOpen: sketch.active, state: app.modelState, saved: app.savedState });
 /** The title carries a mark while there is unsaved work; the desktop shell reads it to ask before it quits. */
 function syncTitle() {
-  const title = pageTitle(PAGE_TITLE, unsavedWork(), projectName);
+  const title = pageTitle(PAGE_TITLE, unsavedWork(), titleName(projectFile));
   if (document.title !== title) document.title = title;
 }
-/** The name of the project file the model was opened from or last saved to (null: none). The title shows it. */
-let projectName: string | null = null;
-function setProjectName(name: string | null) {
-  projectName = name;
+/** The project file the model was opened from or last saved to. The title names it once the desktop shell has written it. */
+let projectFile: ProjectFile = openedFrom(null);
+function setProjectFile(file: ProjectFile) {
+  projectFile = file;
   syncTitle();
 }
 window.addEventListener("beforeunload", (e) => {
@@ -910,7 +911,7 @@ window.addEventListener("beforeunload", (e) => {
 installFileOpening(
   {
     core, status, closeCurrent, setCommitted: (mesh, frame) => setCommitted(mesh as MeshData, frame),
-    documentReplaced: (project) => setProjectName(project),
+    documentReplaced: (project) => setProjectFile(openedFrom(project)),
     endTool: () => {
       if (toolPanel.isOpen) toolPanel.close(false); // an open tool form would be applied to the new model by the selection reset
       armedTool = null;
@@ -929,20 +930,22 @@ const exportAs = (request: string, extension: string, params: Record<string, unk
 
 $("export").addEventListener("click", () => exportAs("export_step", "step"));
 /** Save the project, and remember the state that was saved so leaving does not ask about it again. In the desktop app a
- *  project that has a file is written over that file without asking; `ask` (Save As) takes the name out of the title while
- *  saving, which makes the shell ask where to save. */
+ *  project that the shell has written to a file is written over that file without asking; `ask` (Save As) takes the name
+ *  out of the title while saving, which makes the shell ask where to save. */
 async function saveProject(ask = false): Promise<boolean> {
   const state = app.modelState;
-  const name = projectName;
-  if (ask) setProjectName(null);
-  const saved = await saveModel(core, status, projectBaseName(name, loadedSample || "model"), "save_project", "plbl", {}, name !== null);
+  const before = projectFile;
+  const during = ask ? asking(before) : before;
+  setProjectFile(during);
+  const saved = await saveModel(core, status, projectBaseName(before.name, loadedSample || "model"), "save_project", "plbl", {}, before.name !== null);
   const savedAs = takeSavedName();
+  if (projectFile !== during) return saved; // another model took this one's place while the save dialog was open
   if (!saved) {
-    if (ask && projectName === null) setProjectName(name);
+    setProjectFile(before);
     return false;
   }
   app.savedState = state;
-  setProjectName(savedAs ?? name);
+  setProjectFile(afterSave(before, ask, savedAs));
   return true;
 }
 /** Close the current model so another can take its place. Unsaved work asks first: save it (the model is closed only once
@@ -978,7 +981,7 @@ select.addEventListener("change", async () => {
   if (!name) return;
   if (!(await closeCurrent())) return;
   loadedSample = name;
-  setProjectName(null);
+  setProjectFile(openedFrom(null));
   load(name).catch((e) => (status.textContent = e.message));
 });
 
