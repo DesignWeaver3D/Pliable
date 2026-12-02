@@ -32,18 +32,30 @@ async function press(page: Page, at: Spot): Promise<void> {
 }
 
 
-/** The middle of each pin with this tooltip that a press can reach (a toolbar or panel can lie over a dimension). */
-async function pinSpots(page: Page, tip: string): Promise<Spot[]> {
-  return page.evaluate((text) => {
+/** The middle of each pin with this tooltip that a press can reach (a toolbar or panel can lie over a dimension), or of every one when `covered` is set. */
+async function pinSpots(page: Page, tip: string, covered = false): Promise<Spot[]> {
+  return page.evaluate(([text, all]) => {
     const out: { x: number; y: number }[] = [];
     for (const title of document.querySelectorAll("svg g > title")) {
       if (title.textContent !== text) continue;
       const box = title.parentElement!.getBoundingClientRect();
       const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      if (title.parentElement!.contains(document.elementFromPoint(at.x, at.y))) out.push(at);
+      if (all || title.parentElement!.contains(document.elementFromPoint(at.x, at.y))) out.push(at);
     }
     return out;
-  }, tip);
+  }, [tip, covered] as const);
+}
+
+/** Where the first pin with this tooltip that a press can reach is once it has stopped moving, or null when there is none. */
+async function restingPin(page: Page, tip: string): Promise<Spot | null> {
+  let last = JSON.stringify((await pinSpots(page, tip))[0] ?? null);
+  for (let tries = 0; tries < 10; tries++) {
+    await page.waitForTimeout(150);
+    const now = JSON.stringify((await pinSpots(page, tip))[0] ?? null);
+    if (now === last) return JSON.parse(now) as Spot | null;
+    last = now;
+  }
+  return null;
 }
 
 async function pressPin(page: Page, tip: string): Promise<void> {
@@ -83,16 +95,23 @@ test.beforeEach(async ({ page }) => {
 
 test("a pinned dimension stays on screen with a filled pin, and its pin unpins it", async ({ page }) => {
   const edge = await pinAnEdge(page);
+  const chosen = JSON.stringify((await modelView(page)).selection);
   await clearSelection(page);
   await expect(filledPin(page)).toHaveCount(1);
-  // With nothing selected the tool strip can lie over the dimension, so it is unpinned with its edge selected again. The label moves when the
-  // measurement of the edge arrives, and a press that lands just then misses the pin: select and press again until the pin is gone.
+  // With anything but its edge selected a tool strip can lie over the dimension, so it is unpinned with its edge selected again. The label
+  // moves beside the edge when the edge's measurement arrives, and a press aimed at where it was lands on the tool strip instead: wait for the
+  // label to move and come to rest, and put the selection back on the edge if a press went astray all the same.
   await expect(async () => {
-    if ((await modelView(page)).selection.length === 0) await press(page, edge);
-    const [pin] = await pinSpots(page, PINNED);
+    if (JSON.stringify((await modelView(page)).selection) !== chosen) {
+      await clearSelection(page);
+      const unselected = JSON.stringify(await pinSpots(page, PINNED, true));
+      await press(page, edge);
+      await expect.poll(async () => JSON.stringify(await pinSpots(page, PINNED, true)), { timeout: 5000 }).not.toBe(unselected).catch(() => undefined);
+    }
+    const pin = await restingPin(page, PINNED);
     if (pin) await press(page, pin);
-    await expect(filledPin(page)).toHaveCount(0, { timeout: 1500 });
-  }).toPass({ timeout: 20_000 });
+    await expect(filledPin(page)).toHaveCount(0, { timeout: 3000 });
+  }).toPass({ timeout: 60_000 });
   await expect.poll(async () => (await pinSpots(page, PIN)).length).toBe(1);
 });
 
