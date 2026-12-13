@@ -34,8 +34,9 @@ class Hole:
         self.origin = axis.Location().Translated(gp_Vec(self.direction).Multiplied(v0))
         self.radius = cylinder.Radius()
         self.length = v1 - v0
-        # The face's outward (material) normal points away from the axis for a boss, toward it for a hole.
-        self.boss = face.Orientation() != TopAbs_REVERSED
+        # The face's outward (material) normal points away from the axis for a boss, toward it for a hole. The surface's
+        # own normal points away from the axis only in a right-handed frame (a mirrored cylinder has a left-handed one).
+        self.boss = cylinder.Direct() == (face.Orientation() != TopAbs_REVERSED)
 
     def solid(self, radius: float | None = None, offset: gp_Vec | None = None) -> TopoDS_Shape:
         origin = self.origin.Translated(offset) if offset is not None else self.origin

@@ -47,7 +47,7 @@ def _cylinder_key(face):
     axis = cylinder.Axis()
     d = axis.Direction()
     p = axis.Location()
-    return cylinder.Radius(), (p.X(), p.Y(), p.Z()), (d.X(), d.Y(), d.Z()), face.Orientation() != TopAbs_REVERSED
+    return cylinder.Radius(), (p.X(), p.Y(), p.Z()), (d.X(), d.Y(), d.Z()), cylinder.Direct() == (face.Orientation() != TopAbs_REVERSED)
 
 
 def _same_line(a, b) -> bool:
