@@ -1,7 +1,7 @@
 /** The selection: what a click, a box or a row pick changes on the page, and the core's answers about it. Moved out of main.ts. */
 import type { MeshData } from "./client.ts";
 import type { CoreClient } from "./client.ts";
-import type { DimensionOverlay } from "./dimensions.ts";
+import type { Dimension, DimensionOverlay } from "./dimensions.ts";
 import type { MeasurePanel, MeasureReply } from "./measure.ts";
 import type { NavCube } from "./navcube.ts";
 import type { Viewport, Sel } from "./viewport.ts";
@@ -36,6 +36,8 @@ export interface SelectionDeps {
   pickRow(row: RowRef | null): void;
   refreshSelectionHandles(): Promise<void>;
   logOnce(kind: string, e: unknown): void;
+  /** The measured dimensions as they are drawn: the ones that can be pinned get their pin. */
+  decorateMeasured(dims: Dimension[]): Dimension[];
   /** The selection and the core's answers about it are in place: a tool waiting for a selection may start. */
   selectionSettled(): void;
 }
@@ -112,7 +114,7 @@ export function createSelection(d: SelectionDeps) {
         // Not while a drag is live (the panel is hidden then); never on a stale dragSels left by a drag that failed to end.
         if (app.currentSels === sels && !viewport.dragging) {
           measurePanel.show(reply);
-          app.measuredDims = withoutDraftTag(reply.dimensions ?? []);
+          app.measuredDims = d.decorateMeasured(withoutDraftTag(reply.dimensions ?? []));
           app.previewDimsShown = false;
           dimensionOverlay.set(app.measuredDims);
         }
