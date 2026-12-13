@@ -58,7 +58,8 @@ Tool group CORE:
 - **Image import with scaling and advanced placement (discuss; no edits).** Owner (2026-12-12): "I do want added image import with scaling which is a feature I've used often in [another CAD program]. It will need more than just measured scaling, it needs advanced placement ability too."
   - Owner (2026-12-12): "I use them for tracing orthogonal views of real objects or the same views from technical drawings to model from those views and the scaling is always two-point measured distance on the image." Not on the roadmap; stays here.
   - Owner (2026-12-12): "Several views are placed by importing multiple photos or duplicating the technical drawing to principle planes or onto faces of the solid in the project. Placement can generally be done via the existing move tool. Yes, sometimes user needs to flip the image"
-  - [ ] Still to ask: whether the images are traced into sketches or only shown behind the model, and whether an image can be hidden, locked or made see-through. Settled: scaling is two-point measured distance; several images, each on a world plane or a model face; placement through the existing move tool; flip.
+  - Owner (2026-12-12): images are traced into sketches; images need to be hidden, locked and made see-through. Kept sketches already move and turn with the Move tool's arrows and rings (`sketchmove.py`), which an image object can reuse.
+  - [ ] Settled: scaling is two-point measured distance; several images (or one duplicated), each on a world plane or a model face; placement through the Move tool; flip; trace into sketches; hide, lock and see-through.
   - [ ] Bring the owner a proposal (where the image lives in the document and the project file, how it is selected, hidden and deleted) before any code; it touches the project file format (`projectfile.py`) and placement (`datumplanes.ts`, `origins.py`).
 
 Tool group UI:
