@@ -10,9 +10,15 @@ You push, pull, fillet, and reshape solids directly. There's no feature tree or 
 
 ## Where We Are
 
-The original proof of concept (PyQt6 + pythonocc) is preserved as release [v0.1.0](https://github.com/DesignWeaver3D/Pliable/releases/tag/v0.1.0). It proved that face push/pull, fillet/chamfer, and STEP round-tripping work on OpenCASCADE. It wasn't built to scale.
+The original proof of concept (PyQt6 + pythonocc) is preserved as release [v0.1.0](https://github.com/DesignWeaver3D/Pliable/releases/tag/v0.1.0). Pliable was then rebuilt on the architecture below. Today it is a desktop app (portable Tauri builds) with direct editing of imported and native solids, a broad tool set, primitives, placement and transform, and constraint-based sketching. Each release's notes list what it added; this roadmap covers only what is left.
 
-Pliable was rebuilt on the architecture below and is now at v0.5.0, shipped as portable Tauri desktop builds. Milestones 0 through 7 are built, with sketching (milestone 7) the area under most active development. The browser version (milestone 8) has not been started. Open design work (gizmo conventions, a uniform UI vocabulary, many-body speed) is tracked in [docs/progress.md](docs/progress.md).
+## Goal
+
+Make parametric history unnecessary for solid modeling. History exists to remember design intent and to let you re-edit earlier operations. Pliable aims to keep intent from the geometry itself (inference while you edit, features recognized on the solid and re-editable, optional driving dimensions kept on the part), so no feature tree is needed.
+
+## Scope
+
+Pliable stays focused on modeling. Assemblies, technical drafting and CAM are out of scope for the foreseeable future: capable free and open-source tools already do them, and Pliable should exchange files with them well instead.
 
 ## Architecture
 
@@ -38,7 +44,6 @@ Pliable was rebuilt on the architecture below and is now at v0.5.0, shipped as p
 | Viewport | [Three.js](https://threejs.org/) | The most widely used 3D library on the web; WebGL2 today, WebGPU ready |
 | UI | React + TypeScript (Vite) | Largest frontend contributor pool; instant hot reload |
 | Desktop app | [Tauri](https://tauri.app/) with a bundled Python process | Small, native-feeling installers on Windows, macOS, and Linux |
-| Browser (later) | Pyodide + a WebAssembly build of OCP, or a hosted Python core | Same frontend, same protocol, different transport |
 
 ### Design principles
 
@@ -48,68 +53,34 @@ Pliable was rebuilt on the architecture below and is now at v0.5.0, shipped as p
 - **The protocol doesn't care about transport.** The frontend never talks to geometry directly, only through messages. That's what lets the same app run locally now and in a browser later.
 - **The Python core owns all geometry.** The frontend only holds display meshes and IDs for picking.
 
-## Milestones (ordered)
+## Milestones (in order)
 
-Status as of v0.5.0. Milestones 0 through 7 are built; the notes under each say what remains.
+**Intent-preserving edits**
+Edits keep the design intent of the part without a history. While you drag a face, edge or vertex, the model keeps symmetry, coaxial and coplanar relationships and tangent chains, on imported and native solids alike. Features (holes, bosses, fillets, voids, and more over time) are recognized on the geometry and stay re-editable. Optional persistent driving dimensions are attached to the part (tracked in the GitHub issues).
+*Done when:* on an imported STEP part, dragging a face moves its symmetric twin, keeps coaxial holes aligned and carries tangent neighbors with it, with no dialogs and no history, and the common feature types can be re-edited after later operations.
 
-**0. Architecture Spike**
-Prove the stack end to end before committing to it: a Python server and a Three.js viewer that loads a STEP file, picks a face, and push/pulls it with live preview while dragging.
-*Done when:* push/pull preview feels responsive on a typical imported STEP part, and the latency is measured and written down. If it can't be made responsive, revisit the architecture before going further.
-*Status:* done; the spike became the real stack.
+**Interaction polish**
+Finish the approachable UX: one gizmo convention across tools (arrow moves, arc rotates, cube scales), a uniform international UI vocabulary, the combined Move/Rotate/Scale gizmo including its edge form, and the most-used tool parameters as gizmos with the side panel kept for nuanced options. This runs alongside intent-preserving edits. Many-body speed also belongs here: editing must stay responsive on projects with over a hundred bodies.
+*Done when:* a new user can find and use every available tool without reading documentation, and the open design discussions in `docs/progress.md` are settled.
 
-**1. Core**
-The foundations every tool depends on: the document model, undo/redo history, the selection model (including keeping a selection valid across operations), the tool API, and a written protocol spec.
-*Done when:* a trivial tool can be written, tested headlessly, and used from the frontend without touching any core code.
-*Status:* done.
+**Hard surface modeling**
+Exposed surface patches next to watertight solids: control point, weight and degree editing, blends, and boundary continuity from G0 to G3 that stays locked when upstream curves or faces change. Diagnostic views (zebra stripes, curvature comb, draft-angle shading) ship with it, because continuity cannot be judged without them. Starts after intent-preserving edits are robust.
+*Done when:* two patches can be joined with a chosen continuity, which holds while one is edited, and the diagnostic views show the result.
 
-**2. Interaction Layer**
-The UX that makes Pliable approachable: a contextual floating toolbar, drag gizmos, onscreen dimensions with Tab for exact entry, a command search (/), hover previews, and optional rebindable shortcuts. All of it is generated from tool declarations.
-*Done when:* a new user can find and use every available tool without reading documentation.
-*Status:* mostly built (toolbar, gizmos, dimensions, command search, shortcuts, settings, parameters panel). Still open: gizmo conventions, a uniform UI vocabulary, and moving the most-used tool parameters onto gizmos.
+**SubD modeling**
+Subdivision surface modeling for organic forms, converting to and from the solid and surface representations.
+*Done when:* a SubD form can be modeled, converted to a surface body, and used with the solid tools.
 
-**3. Direct Modeling Tools**
-Port the prototype's tools first (push/pull, fillet, chamfer), then expand to the operations that matter most for editing imported geometry:
-- Push/pull stretch (neighboring faces adapt instead of extruding)
-- Shell / offset face
-- Draft angle
-- Defeature / remove face
-- Uniform and directional scale
-
-*Status:* done, and the tool set goes well beyond this list (holes, bosses, arrays, mirror, loft, sweep, revolve, helical sweep, unwrap, body booleans). Many-body speed is open work.
-**4. Desktop Release**
-A Tauri desktop shell with portable (unzip and run) builds for Windows, macOS, and Linux, built and smoke-tested in CI; shipped as v0.4.0. Installers and code signing come later. STL and 3MF export, since many hobbyists end up at a 3D printer. This is the first release meant for real users.
-*Status:* done; v0.4.0 through v0.4.6 were released, then v0.5.0.
-
-**5. Placement and Transform**
-A reliable way to position objects relative to faces, edges, and points, plus a move/rotate widget in the viewport.
-*Status:* mostly built (body, edge and hole move, face alignment, datum planes). The combined Move/Rotate/Scale gizmo and its edge form are open.
-
-**6. 3D Primitives**
-Boxes, cylinders, spheres, and similar shapes, placed using the placement system from milestone 5.
-*Status:* done (box, cylinder, cone, sphere, torus, prism).
-
-**7. Sketching**
-Sketch planes, basic constraints, and profiles for extrude, revolve, and sweep. This is the most complex milestone and will likely need an existing constraint solver rather than a new one.
-*Status:* built on SolveSpace (py-slvs) and shipped in v0.5.0; still being extended (constraints, strip tools, offset, projected geometry).
-
-**8. Browser Version**
-Run Pliable in a web browser, either fully client-side through WebAssembly or with a hosted Python core.
-*Status:* not started.
-
-## Open Questions
-
-Only the browser version still depends on an open question (the viewer, push/pull stretch and constraint solver questions were settled while building milestones 0, 3 and 7):
-
-- **WebAssembly feasibility:** how mature are WebAssembly builds of OCP for Pyodide, and what are the download size and performance like? This decides which path milestone 8 takes.
+**Scripting (last)**
+A scripting interface is committed, and planned last on purpose: the product needs enough features to attract users first. It would let a script call Pliable's tools and create new solids (with build123d) that are added as bodies. Node-graph style scripting generates very many geometry rebuilds, and some of those workloads may be beyond what OpenCASCADE can compute, so optimization work is expected alongside it. A macro recorder that replays a sequence of tool calls fits here if it proves useful.
+*Done when:* decided later, once intent-preserving edits, hard surface and SubD modeling are shipped.
 
 ## Future Ideas (unordered)
 
-- User settings (later): pick radii (vertex/edge hit distance), drag threshold, highlight line widths and point sizes, navigation button mapping, and the modifier-key tool bundles. Pixel-based behavior feels different on high-DPI and large monitors, so these need to be adjustable and ideally scale with the display's pixel density.
+- User settings: pick radii (vertex/edge hit distance), drag threshold, highlight line widths and point sizes, navigation button mapping, and the modifier-key tool bundles. Pixel-based behavior feels different on high-DPI and large monitors, so these should be adjustable and ideally scale with display pixel density.
+- Browser version (not planned right now): run Pliable in a web browser, either fully client-side through WebAssembly (Pyodide with a WebAssembly build of OCP) or with a hosted Python core. Open questions if it is revived: how mature those WebAssembly builds are, and their download size and performance. The protocol is transport-agnostic so this stays possible.
 - Plugin system (Python packages that register new tools)
 - Additional import/export formats
-- Performance pass
-- Exporting a model's edit history as a build123d script
-- Build123D scripting (very long term, undecided): a Python console or "run script" that accepts Build123D syntax to create new solids (complex arrays, parametric parts) and adds them as bodies, so Pliable needs no scripting language of its own to document. Open questions: whether it is worth building when users can already export STEP from Build123D and import it, how much of the API needs wrappers, assigning stable ids to script-made shapes, and the safety of running user code in the core.
 
 ## Get Involved
 

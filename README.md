@@ -38,7 +38,7 @@ Run `./build.sh` (macOS, Linux) or `build.bat` (Windows) in the repository root.
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for the architecture, ordered milestones, open questions, and how to get involved.
+See [ROADMAP.md](ROADMAP.md) for the architecture, ordered milestones, scope, and how to get involved.
 
 ## Tech Stack
 
