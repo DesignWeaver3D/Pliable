@@ -51,6 +51,7 @@ Pliable stays focused on modeling. Assemblies, technical drafting and CAM are ou
 - **Tools are declarations, not UI code.** Each tool is a Python class that declares what selection it accepts, its typed parameters (distance, angle, count), and `preview()` / `commit()` methods. The frontend generates the toolbar entry, gizmos, onscreen dimensions, and input fields from that declaration. Adding a tool should take about 50 lines of Python.
 - **Headless first.** Every tool can be tested with pytest without a UI, for example "push this face 5 mm, check the volume."
 - **The protocol doesn't care about transport.** The frontend never talks to geometry directly, only through messages. That's what lets the same app run locally now and in a browser later.
+- **Every edit is a declared, invocable action.** Anything a user can do is a tool call with typed parameters on a selection, so the same actions can be driven by the interface, by tests, by an external agent or by a script.
 - **The Python core owns all geometry.** The frontend only holds display meshes and IDs for picking.
 
 ## Milestones (in order)
@@ -70,6 +71,10 @@ Exposed surface patches next to watertight solids: control point, weight and deg
 **SubD modeling**
 Subdivision surface modeling for organic forms, converting to and from the solid and surface representations.
 *Done when:* a SubD form can be modeled, converted to a surface body, and used with the solid tools.
+
+**External agent interface (MCP)**
+An MCP server so an AI agent, whatever harness the user brings, can drive Pliable. Every tool is already a declared, typed invocation (a tool id, a selection and parameters), so the server mostly exposes that over the existing protocol. The new work is a read side that lets an agent refer to geometry by description instead of by numeric id (for example "the top face" or "the holes on this wall") and check its own results by measurement, and an audit that every edit, including sketch operations and imports, is reachable the same way. Starting from an AI-made or imported solid and finishing it by direct editing is the intended workflow. Whether Pliable also gets its own in-app chat is undecided.
+*Done when:* an external agent can open an imported STEP part, find a face from a description, edit it with a tool, and confirm the result by measurement, with every edit it makes undoable like any other.
 
 **Scripting (last)**
 A scripting interface is committed, and planned last on purpose: the product needs enough features to attract users first. It would let a script call Pliable's tools and create new solids (with build123d) that are added as bodies. Node-graph style scripting generates very many geometry rebuilds, and some of those workloads may be beyond what OpenCASCADE can compute, so optimization work is expected alongside it. A macro recorder that replays a sequence of tool calls fits here if it proves useful.
