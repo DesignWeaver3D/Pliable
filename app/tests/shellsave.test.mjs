@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shellReportsSaves, shellSaveOutcome } from "../src/shellsave.ts";
+import { shellReportsSaves, shellSaveOutcome, takeSavedName } from "../src/shellsave.ts";
 
 const settled = async (promise) => Promise.race([promise.then((v) => ({ done: true, value: v })), new Promise((r) => setTimeout(() => r({ done: false }), 20))]);
 
@@ -34,4 +34,17 @@ test("a report for another file does not answer this one, and same-named saves a
   w.__pliableDownloadSaved("a.plbl", true);
   assert.equal(await first, false);
   assert.equal(await second, true);
+});
+
+test("the shell's report carries the name of the file it wrote, once", async () => {
+  const w = { __pliableShellSaves: true };
+  const written = shellSaveOutcome(w, "model.plbl");
+  w.__pliableDownloadSaved("model.plbl", true, "bracket.plbl");
+  await written;
+  assert.equal(takeSavedName(), "bracket.plbl");
+  assert.equal(takeSavedName(), null);
+  const cancelled = shellSaveOutcome(w, "model.plbl");
+  w.__pliableDownloadSaved("model.plbl", false);
+  await cancelled;
+  assert.equal(takeSavedName(), null);
 });

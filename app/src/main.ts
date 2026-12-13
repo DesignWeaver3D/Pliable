@@ -42,6 +42,9 @@ import { MeasurePanel, type MeasureReply } from "./measure.ts";
 import { KeyRouter } from "./keyrouter.ts";
 import { HintLine } from "./hints.ts";
 import { exportAs as saveModel, installFileOpening } from "./filesave.ts";
+import { askUnsaved } from "./closeprompt.ts";
+import { takeSavedName } from "./shellsave.ts";
+import { installShellMenu, type FileCommandId, type MenuWindow } from "./shellmenu.ts";
 import { askApplyOrDiscard, isArrayTool } from "./arrayprompt.ts";
 import { askRestore, dismissRestorePrompt } from "./restoreprompt.ts";
 import { app, bodyView } from "./appstate.ts";
@@ -73,7 +76,8 @@ import { withoutHelpers } from "./layout.ts";
 import { modeGroupOf, modeGroupTools, modeHeader, MODE_MEMBERS } from "./modetools.ts";
 import { keyNames } from "./platform.ts";
 import { createTestHook } from "./testhook.ts";
-import { hasUnsavedWork, pageTitle } from "./unsaved.ts";
+import { hasUnsavedWork, pageTitle, projectBaseName } from "./unsaved.ts";
+import { type ProjectFile, afterSave, asking, openedFrom, titleName } from "./projectfile.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
 const status = $("status");
@@ -836,6 +840,14 @@ viewport.fitInsets = () => {
   return { top: strip.height > 0 ? Math.max(0, strip.bottom - view.top + 8) : 0, right: 0, bottom: 0, left: 0 };
 };
 
+/** New, Open, Save and Save As: run by their keys and by the desktop app's File menu. */
+const fileCommands: Record<FileCommandId, () => void> = {
+  "file.new": () => $("newproject").click(),
+  "file.open": () => $("openproject").click(),
+  "file.save": () => void saveProject(),
+  "file.saveAs": () => void saveProject(true),
+};
+installShellMenu(window as MenuWindow, fileCommands);
 // Keyboard shortcuts: one router applies the policy in keys.ts (engagement, blur, repeat, entry, sketch) and runs these.
 const keys = new KeyRouter({
   viewport: $("viewport"),
@@ -858,6 +870,7 @@ const keys = new KeyRouter({
     "display.showAll": () => setVisibility("show"),
     "history.undo": () => void history("undo"),
     "history.redo": () => void history("redo"),
+    ...fileCommands,
     "sketch.smartDimension": () => sketch.chooseConstraint("Dimension"),
     ...Object.fromEntries(SKETCH_TOOL_KEYS.map((k) => [k.id, () => sketch.selectTool(nextToolForKey(k, sketch.activeTool, keyLastTool(k)))])),
     ...Object.fromEntries(SKETCH_CONSTRAINT_KEYS.map((k) => [k.id, () => (statefulGroupOf(k.constraint) ? void pressSlotKey(sketch, k.constraint) : sketch.chooseConstraint(k.constraint))])),
@@ -881,8 +894,14 @@ const PAGE_TITLE = document.title;
 const unsavedWork = () => hasUnsavedWork({ canUndo: app.modelHistory.undo, sketchOpen: sketch.active, state: app.modelState, saved: app.savedState });
 /** The title carries a mark while there is unsaved work; the desktop shell reads it to ask before it quits. */
 function syncTitle() {
-  const title = pageTitle(PAGE_TITLE, unsavedWork());
+  const title = pageTitle(PAGE_TITLE, unsavedWork(), titleName(projectFile));
   if (document.title !== title) document.title = title;
+}
+/** The project file the model was opened from or last saved to. The title names it once the desktop shell has written it. */
+let projectFile: ProjectFile = openedFrom(null);
+function setProjectFile(file: ProjectFile) {
+  projectFile = file;
+  syncTitle();
 }
 window.addEventListener("beforeunload", (e) => {
   if (leavePromptDisabled(import.meta.env.DEV, location.search)) return;
@@ -891,7 +910,8 @@ window.addEventListener("beforeunload", (e) => {
 
 installFileOpening(
   {
-    core, status, hasEdits: () => app.modelHistory.undo || sketch.active, setCommitted: (mesh, frame) => setCommitted(mesh as MeshData, frame),
+    core, status, closeCurrent, setCommitted: (mesh, frame) => setCommitted(mesh as MeshData, frame),
+    documentReplaced: (project) => setProjectFile(openedFrom(project)),
     endTool: () => {
       if (toolPanel.isOpen) toolPanel.close(false); // an open tool form would be applied to the new model by the selection reset
       armedTool = null;
@@ -909,12 +929,32 @@ installFileOpening(
 const exportAs = (request: string, extension: string, params: Record<string, unknown> = {}) => saveModel(core, status, loadedSample || "model", request, extension, params);
 
 $("export").addEventListener("click", () => exportAs("export_step", "step"));
-/** Save the project, and remember the state that was saved so leaving does not ask about it again. */
-async function saveProject() {
+/** Save the project, and remember the state that was saved so leaving does not ask about it again. In the desktop app a
+ *  project that the shell has written to a file is written over that file without asking; `ask` (Save As) takes the name
+ *  out of the title while saving, which makes the shell ask where to save. */
+async function saveProject(ask = false): Promise<boolean> {
   const state = app.modelState;
-  if (!(await exportAs("save_project", "plbl"))) return;
+  const before = projectFile;
+  const during = ask ? asking(before) : before;
+  setProjectFile(during);
+  const saved = await saveModel(core, status, projectBaseName(before.name, loadedSample || "model"), "save_project", "plbl", {}, before.name !== null);
+  const savedAs = takeSavedName();
+  if (projectFile !== during) return saved; // another model took this one's place while the save dialog was open
+  if (!saved) {
+    setProjectFile(before);
+    return false;
+  }
   app.savedState = state;
-  syncTitle();
+  setProjectFile(afterSave(before, ask, savedAs));
+  return true;
+}
+/** Close the current model so another can take its place. Unsaved work asks first: save it (the model is closed only once
+ *  it is saved), close anyway, or cancel. With nothing unsaved there is no question. False when the model stays. */
+async function closeCurrent(): Promise<boolean> {
+  if (!unsavedWork()) return true;
+  const answer = await askUnsaved();
+  if (answer === "save") return saveProject();
+  return answer === "discard";
 }
 $("saveproject").addEventListener("click", () => saveProject());
 const exportCad = $("exportcad") as HTMLSelectElement;
@@ -935,12 +975,13 @@ exportMesh.addEventListener("change", () => {
   if (format) void exportMeshAs(format);
 });
 
-select.addEventListener("change", () => {
+select.addEventListener("change", async () => {
   const name = select.value;
   select.value = ""; // back to the prompt, so any sample (the first too) can be chosen again
   if (!name) return;
-  if (app.modelHistory.undo && !window.confirm("Opening a sample model replaces the current model and its undo history. Continue?")) return;
+  if (!(await closeCurrent())) return;
   loadedSample = name;
+  setProjectFile(openedFrom(null));
   load(name).catch((e) => (status.textContent = e.message));
 });
 
