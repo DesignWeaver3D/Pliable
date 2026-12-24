@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CONNECT_MS } from "./app.ts";
 
 // Runs once before the other tests. The core remembers that the alpha notice was read, so after this it is not shown again.
 // A retry therefore finds the notice already read and only checks the part after the reload. The first start of the core can
@@ -12,7 +13,7 @@ test("the alpha notice is shown on first use and stays closed once read", async 
     await expect(understand).toBeHidden();
   }
   await page.reload();
-  await expect(page.locator("#status")).toContainText(/\d+ faces/, { timeout: 45_000 });
+  await expect(page.locator("#status")).toContainText(/\d+ faces/, { timeout: CONNECT_MS });
   await expect(page.getByRole("button", { name: "Got it" })).toBeVisible();
   await expect(understand).toBeHidden();
 });

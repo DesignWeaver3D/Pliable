@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dragFace, emptySpot, modelView, openApp, selectFace } from "./app.ts";
+import { CONNECT_MS, dragFace, emptySpot, modelView, openApp, selectFace } from "./app.ts";
 
 const PIN = "Pin: keep this dimension on screen";
 const PINNED = "Pinned dimension: click to unpin it";
@@ -118,7 +118,7 @@ test("a pinned dimension stays on screen with a filled pin, and its pin unpins i
 test("a pinned dimension is still there after the page is loaded again", async ({ page }) => {
   await pinAnEdge(page);
   await page.reload();
-  await expect(page.locator("#status")).toContainText(/\d+ faces/);
+  await expect(page.locator("#status")).toContainText(/\d+ faces/, { timeout: CONNECT_MS });
   await expect(filledPin(page)).toHaveCount(1);
 });
 
