@@ -17,6 +17,16 @@ export function hasUnsavedWork(s: SaveState): boolean {
   return s.sketchOpen || (s.canUndo && (s.state === null || s.state !== s.saved));
 }
 
-export function pageTitle(base: string, unsaved: boolean): string {
-  return unsaved ? UNSAVED_MARK + base : base;
+/** Between the project file's name and the rest of the page title. The shell splits the title here (`TITLE_SEPARATOR` in the shell's main.rs). */
+export const TITLE_SEPARATOR = " - ";
+
+/** The page title: the unsaved mark, then the project file's name when the model came from or was saved to one, then `base`.
+ *  The desktop shell reads the name to decide whether Save may write over the file it wrote last. */
+export function pageTitle(base: string, unsaved: boolean, project: string | null = null): string {
+  return (unsaved ? UNSAVED_MARK : "") + (project ? project + TITLE_SEPARATOR : "") + base;
+}
+
+/** The name to suggest for a saved project: the project file's name without its extension, or `fallback` when it has none. */
+export function projectBaseName(project: string | null, fallback: string): string {
+  return project ? project.replace(/\.plbl$/i, "") : fallback;
 }

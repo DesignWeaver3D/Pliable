@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { UNSAVED_MARK, hasUnsavedWork, pageTitle } from "../src/unsaved.ts";
+import { UNSAVED_MARK, hasUnsavedWork, pageTitle, projectBaseName } from "../src/unsaved.ts";
 
 const state = (over = {}) => ({ canUndo: false, sketchOpen: false, state: "1:0", saved: null, ...over });
 
@@ -34,4 +34,16 @@ test("a core that names no state falls back to the undo rule", () => {
 test("the title carries the mark only while there is unsaved work", () => {
   assert.equal(pageTitle("Pliable", false), "Pliable");
   assert.equal(pageTitle("Pliable", true), UNSAVED_MARK + "Pliable");
+});
+
+test("the title names the project file after the mark, and a project with no file has no name", () => {
+  assert.equal(pageTitle("Pliable", false, "bracket.plbl"), "bracket.plbl - Pliable");
+  assert.equal(pageTitle("Pliable", true, "bracket.plbl"), UNSAVED_MARK + "bracket.plbl - Pliable");
+  assert.equal(pageTitle("Pliable", true, null), UNSAVED_MARK + "Pliable");
+});
+
+test("a saved project is suggested under its file's name, without the extension", () => {
+  assert.equal(projectBaseName("bracket.plbl", "model"), "bracket");
+  assert.equal(projectBaseName("bracket.v2.PLBL", "model"), "bracket.v2");
+  assert.equal(projectBaseName(null, "model"), "model");
 });
