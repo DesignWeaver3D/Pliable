@@ -132,6 +132,11 @@ Seeded on 2026-10-20 from the owner's statements in the decisions log. The owner
 - When a different model is opened (demo, import, project, resume), every body starts visible, solid and out of focus.
 - Import, Open and Combine read the file type from the file name: .step, .stp, .stpZ (gzip-compressed STEP), .iges, .igs, .brep, .brp, .3dm (surfaces and solids; meshes and curves in the file are skipped) and .ifc (each product with a body becomes a part named after it, a solid where its triangles close; openings and spaces are skipped and the import says how many). Export STEP keeps writing STEP; the Export CAD list writes .stp, .stpZ, .igs, .brep, .3dm (triangle meshes, so lossy) and .ifc (one building element proxy per body, named after it, with an exact advanced B-rep in millimeters; a body with a pole such as a full sphere, or with several shells, keeps a faceted B-rep, so lossy). .ifc needs the optional IfcOpenShell package; without it the app says so and changes nothing. A file of any other type, or one that cannot be read, shows a message and changes nothing.
 
+## Images
+
+- Images are pictures placed on a world plane or a model face, for tracing; they are not bodies and never exported. Image scaling is always two points on the picture and the real distance between them. Several images can be imported (or one duplicated), each on its own plane; they are placed with the Move/Rotate tool and can be flipped; they are traced into sketches; each can be hidden, locked and made see-through. (owner, 2026-12-12)
+- A saved project file (`.plbl`) keeps the pictures and their lock, never the undo history. (owner, 2026-12-12)
+
 ## Sketch
 
 - Sketches are kept as separate objects. Finishing a sketch adds no faces to the model; closed regions show as tinted view-only profile faces.
