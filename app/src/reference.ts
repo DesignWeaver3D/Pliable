@@ -124,6 +124,8 @@ export class ReferenceView {
   }
 
   /** The kept sketches' snap points and curves (set by the page; none until then). */
+  /** The pictures placed on planes (imageplanes.ts): their corners, middles and center to snap to, and any other point of a picture under the pointer. */
+  pictures: { points(): ReferenceSnap[]; under(ray: THREE.Raycaster): THREE.Vector3 | null } = { points: () => [], under: () => null };
   keptSnaps: () => { points: SketchSnapPoint[]; curves: ArrayLike<number>[] } = () => ({ points: [], curves: [] });
 
   /** Reference snap nearest the pointer: origin, then a point where an axis meets the face under it, the face center, or a point along an axis. */
@@ -179,6 +181,7 @@ export class ReferenceView {
     }
     const kept = this.keptSnaps();
     for (const k of kept.points) candidates.push({ point: new THREE.Vector3(...k.point), label: k.label }); // the ends, centers and midpoints of kept sketches
+    candidates.push(...this.pictures.points());
     let best: (ReferenceSnap & { px: number }) | null = null;
     for (const c of candidates) {
       const px = this.viewport.toScreen(c.point).distanceTo(here);
@@ -215,7 +218,9 @@ export class ReferenceView {
       const px = this.viewport.toScreen(p).distanceTo(here);
       if (px < SNAP_PX / 2 && (!best || px < best.px)) best = { point: p, label: `On ${axis.name}`, px };
     }
-    return best;
+    if (best) return best;
+    const spot = this.pictures.under(ray); // anywhere on a picture, so a base point needs no feature to snap to
+    return spot ? { point: spot, label: "On image" } : null;
   }
 }
 

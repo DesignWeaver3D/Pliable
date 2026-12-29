@@ -90,6 +90,26 @@ def test_scale_refuses_bad_points_and_distances():
     assert session.document.image_list()[0]["width"] == 100
 
 
+def test_place_puts_the_picture_on_another_plane_and_forgets_a_move():
+    session = block_session()
+    add(session)
+    edit(session, "image_flip", axis="u")
+    header(session.handle({"type": "image_move", "image_id": 1, "params": {"dx": 7, "rx": 30}, "commit": True}))
+    entry = edit(session, "image_place", plane="XZ", offset=4)["images"][0]
+    assert entry["plane"]["origin"] == pytest.approx([0, -4, 0])
+    assert entry["flip_u"] is True and entry["width"] == 100
+    entry = edit(session, "image_place", origin=[1, 2, 3], normal=[0, 0, 1])["images"][0]
+    assert entry["plane"]["origin"] == [1, 2, 3] and entry["plane"]["normal"] == pytest.approx([0, 0, 1])
+    high = z_faces(session)[-1]
+    assert edit(session, "image_place", face=high[0])["images"][0]["plane"]["origin"][2] == pytest.approx(high[1])
+    with pytest.raises(RequestError):
+        edit(session, "image_place", plane="AB")
+    edit(session, "image_lock", locked=True)
+    with pytest.raises(RequestError):
+        edit(session, "image_place", plane="XY")
+    assert header(session.handle({"type": "undo"}))["images"][0]["locked"] is False
+
+
 def test_flip_toggles_one_axis_and_is_undoable():
     session = block_session()
     add(session)

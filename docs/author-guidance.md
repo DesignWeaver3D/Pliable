@@ -106,12 +106,12 @@ Rules for keeping it:
 - [ ] Boss Editor in the running app: drag its grips and apply a boss edit; use Remove in the Boss Editor and the Hole Editor; select a hole and a boss together and see that nothing opens. Default if unanswered: treated as passing.
 - [ ] Many-body speed on the 114-body enclosure: in your tab, move bodies by gizmo and apply holes; do they feel fast enough (earlier: gizmo move about 5 s, apply 2+ s)? Default if unanswered: treated as passing.
 
-### Images (new; the browser check could not be run: no Chrome extension was connected)
+### Images (the Image card, scale feedback and base point were built without a browser check)
 
-- [ ] Import a PNG or JPEG through the PLIABLE menu's Import Image (and with one flat face selected, and from the command search "Import image: XZ origin plane"): a picture 100 mm wide appears on the plane and its row appears under Images. Default if unanswered: stands as built.
-- [ ] Right-click the row, Scale image: click two points far apart on the picture, type a real distance, Enter: the picture grows or shrinks about the first point and the two points are that far apart (check with a known length on a drawing). Esc leaves the mode; orbiting with the right or middle button still works while it is on.
-- [ ] Select the row and open Move/Rotate (strip or search): the arrows and rings move and turn the picture, Apply to Copy leaves the original. Then Flip horizontally and vertically from the row menu, and "Sketch on image": the sketch opens square onto the picture with the picture visible behind your lines.
-- [ ] Row buttons: the eye hides the picture, the dashed-cube button makes it faint (40 percent), the lock stops Move, Scale, Flip and Delete (with a message). Save the project and open it again: the pictures are back (hide and see-through are not saved, the lock is). Default if unanswered: stands as built.
+- [ ] Choose an image row (or import one): the parameters panel shows the Image card. XY, XZ, YZ with an offset, Selected face and Pick plane put the picture there; Flip horizontally and vertically, See-through and Lock work; the row's right-click menu has only Rename, Duplicate and Delete.
+- [ ] Scale image from the card: after the first click a line follows the pointer with its measured length on it; after the second click type the real distance in the card and press Enter. A click beside the picture shows a plain hint that goes away on the next good click. Esc and Cancel leave the mode.
+- [ ] Move/Rotate on a picture: Pick base point lands anywhere on the picture and snaps to its center, corners and edge middles.
+- [ ] Right-drag orbit goes all the way over the top and upside down with no stop, a drag to the right keeps turning the model the same way on screen, and the standard views and the cube make the view upright again.
 
 ### Decisions
 

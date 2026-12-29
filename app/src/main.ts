@@ -35,6 +35,7 @@ import { edgeMiddle } from "./edgepick.ts";
 import { DatumPlanes } from "./datumplanes.ts";
 import { ImagePlanes } from "./imageplanes.ts";
 import { ImageScaleMode } from "./imagescale.ts";
+import { ImageCard } from "./imagecard.ts";
 import { ImageMove } from "./imagemove.ts";
 import { addImage, chooseImage } from "./imageimport.ts";
 import type { ImageEntry } from "./imagemath.ts";
@@ -1147,6 +1148,8 @@ function pickRow(row: RowRef | null) {
   keptSketches.setPicked(row?.list === "sketch" ? row.id : null);
   datumPlanes.setPicked(row?.list === "datum" ? row.id : null);
   imagePlanes.setPicked(row?.list === "image" ? row.id : null);
+  if (row?.list !== "image") imageScale.cancel();
+  imageCard.show(row?.list === "image" ? row.id : null);
   if (row && app.currentSels.length) {
     viewport.selectItems([]);
     setSelection([]);
@@ -1201,12 +1204,22 @@ const imagePlanes = new ImagePlanes({
   rename: (id, name) => keptRequest("image_rename", { image_id: id, name }),
   duplicate: (id) => keptRequest("image_duplicate", { image_id: id }),
   setLocked: (id, locked) => keptRequest("image_lock", { image_id: id, locked }),
-  flip: (id, axis) => keptRequest("image_flip", { image_id: id, axis }),
+});
+// What to do with the picked picture is in the Image card of the parameters panel (imagecard.ts), not in its right-click menu.
+const imageCard = new ImageCard($("imagecard"), {
+  planes: imagePlanes,
+  edit: (kind, args) => keptRequest(kind, args),
+  pickPlane: () => toolPanel.host.pickPlane?.() ?? Promise.resolve(null),
+  selectedFace: () => (app.currentSels.length === 1 && app.currentSels[0].kind === "face" ? app.currentSels[0].id : null),
   scale: (id) => imageScale.start(id),
   sketchOn: (id) => startSketchOnImage(id),
 });
-onImages = (list) => imagePlanes.setList(list);
-const imageScale = new ImageScaleMode({ viewport, planes: imagePlanes, core, status, committed: (mesh) => setCommitted(mesh, false, app.currentSels) });
+reference.pictures = { points: () => imagePlanes.snapPoints(), under: (ray) => imagePlanes.pointUnder(ray) }; // a point pick snaps to a picture, or lands anywhere on it
+onImages = (list) => {
+  imagePlanes.setList(list);
+  imageCard.refresh();
+};
+const imageScale = new ImageScaleMode({ viewport, planes: imagePlanes, card: imageCard, core, status, committed: (mesh) => setCommitted(mesh, false, app.currentSels) });
 const imageMove = new ImageMove({
   core,
   planes: imagePlanes,
@@ -1235,7 +1248,7 @@ async function importImage(placement: Record<string, unknown>) {
     setCommitted(mesh, false, app.currentSels);
     const id = (mesh.header as { imageId?: number }).imageId;
     if (id !== undefined) pickRow({ list: "image", id });
-    status.textContent = "Image added 100 mm wide: right-click its row and choose Scale image to set its real size";
+    status.textContent = "Image added 100 mm wide: use the Image panel to place it on a plane or Scale image to set its real size";
   } catch (e) {
     showError(e);
   }

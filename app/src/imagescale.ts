@@ -1,16 +1,21 @@
-/** Scale image: click two points on a picture, type the real distance between them, Apply. The core scales the whole picture about the first
- *  point so the two are that far apart (see images.scaled in the core). While the mode is on, a left click on the view picks a point on the
- *  picture and nothing else; the wheel and the other mouse buttons still move the view. Esc cancels. */
+/** Scale image: click two points on a picture, see the measured distance between them live on the picture, type the real distance in the
+ *  Image card and press Enter. It works like drawing a construction line with a non-driving dimension: a line follows the pointer from the
+ *  first point and carries its length, and entering the real length scales the picture to fit (the core scales the whole picture about
+ *  the first point, see images.scaled). While the mode is on, a left click on the view picks a point on the picture and nothing else;
+ *  the wheel and the other mouse buttons still move the view. Esc cancels. */
 import * as THREE from "three";
 import type { Viewport } from "./viewport.ts";
 import type { CoreClient, MeshData } from "./client.ts";
 import type { ImagePlanes } from "./imageplanes.ts";
+import type { ImageCard } from "./imagecard.ts";
 import { onPicture, pickedDistance, planeCoords } from "./imagemath.ts";
 import { allowedChars, parseNumber } from "./numberformat.ts";
+import { showNumber } from "./precision.ts";
 
 export interface ImageScaleHost {
   viewport: Viewport;
   planes: ImagePlanes;
+  card: ImageCard;
   core: CoreClient;
   status: HTMLElement;
   /** The core answered the scale: show its mesh reply as the new committed state. */
@@ -23,15 +28,21 @@ const CLICK_SLOP = 5; // pixels the pointer may move between press and release a
 export class ImageScaleMode {
   private id: number | null = null;
   private points: [number, number][] = [];
-  private marks: THREE.Object3D | null = null;
   private markPoints: THREE.Vector3[] = [];
-  private card: HTMLElement | null = null;
+  private follow: THREE.Vector3 | null = null; // where the pointer is on the picture while the second point is still to pick
+  private marks: THREE.Object3D | null = null;
+  private label: HTMLElement | null = null;
+  private hint: HTMLElement | null = null;
+  private measured: HTMLElement | null = null;
+  private input: HTMLInputElement | null = null;
   private down: { x: number; y: number } | null = null;
   private readonly raycaster = new THREE.Raycaster();
   private readonly host: ImageScaleHost;
   private readonly onDown = (e: PointerEvent) => this.press(e);
   private readonly onUp = (e: PointerEvent) => this.release(e);
+  private readonly onMove = (e: PointerEvent) => this.moved(e);
   private readonly onClick = (e: Event) => this.swallow(e);
+  private readonly onCamera = () => this.placeLabel();
   private readonly onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape") {
       e.stopPropagation();
@@ -59,13 +70,18 @@ export class ImageScaleMode {
     this.host.planes.show(id);
     this.id = id;
     this.points = [];
+    this.markPoints = [];
+    this.follow = null;
     const surface = this.surface;
     surface.addEventListener("pointerdown", this.onDown, true);
     surface.addEventListener("pointerup", this.onUp, true);
+    surface.addEventListener("pointermove", this.onMove);
     surface.addEventListener("click", this.onClick, true);
     surface.addEventListener("dblclick", this.onClick, true);
     window.addEventListener("keydown", this.onKey, true);
-    this.say("Scale image: click the first point on the picture (Esc cancels)");
+    this.host.viewport.controls.addEventListener("change", this.onCamera);
+    this.buildBox();
+    this.tell("Click the first point on the picture");
   }
 
   cancel() {
@@ -73,21 +89,32 @@ export class ImageScaleMode {
     const surface = this.surface;
     surface.removeEventListener("pointerdown", this.onDown, true);
     surface.removeEventListener("pointerup", this.onUp, true);
+    surface.removeEventListener("pointermove", this.onMove);
     surface.removeEventListener("click", this.onClick, true);
     surface.removeEventListener("dblclick", this.onClick, true);
     window.removeEventListener("keydown", this.onKey, true);
+    this.host.viewport.controls.removeEventListener("change", this.onCamera);
     this.clearMarks();
+    this.label?.remove();
+    this.label = this.hint = this.measured = this.input = null;
     this.markPoints = [];
-    this.card?.remove();
-    this.card = null;
-    this.id = null;
     this.points = [];
+    this.follow = null;
     this.down = null;
+    this.id = null;
+    this.host.card.setScaling(false);
+    this.host.viewport.wake();
   }
 
   private say(text: string, error = false) {
     this.host.status.textContent = text;
     this.host.status.classList.toggle("error", error);
+  }
+
+  /** Guidance for the step in hand, in the card and in the status line. It is never an error: a click beside the picture only asks again. */
+  private tell(text: string) {
+    if (this.hint) this.hint.textContent = text;
+    this.say(`Scale image: ${text} (Esc cancels)`);
   }
 
   private swallow(e: Event) {
@@ -106,34 +133,55 @@ export class ImageScaleMode {
     this.swallow(e);
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
     this.down = null;
-    if (moved <= CLICK_SLOP && !this.card) this.pick(e);
+    if (moved <= CLICK_SLOP && this.points.length < 2) this.pick(e);
   }
 
-  private pick(e: PointerEvent) {
+  /** The point of the picture under the pointer, as a model point and plane coordinates; null when the pointer is not on the picture. */
+  private under(e: PointerEvent): { point: THREE.Vector3; spot: [number, number] } | null {
     const entry = this.id === null ? undefined : this.host.planes.entry(this.id);
     const mesh = this.id === null ? null : this.host.planes.meshOf(this.id);
-    if (!entry || !mesh) return;
+    if (!entry || !mesh) return null;
     const canvas = this.host.viewport.renderer.domElement;
     const rect = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.host.viewport.camera);
     const hit = this.raycaster.intersectObject(mesh, false)[0];
-    const spot = hit ? planeCoords(entry, [hit.point.x, hit.point.y, hit.point.z]) : null;
-    if (!spot || !onPicture(entry, spot)) return this.say("Click on the picture", true);
-    this.points.push(spot);
-    this.markPoints.push(hit.point.clone());
-    this.drawMarks();
-    if (this.points.length === 1) return this.say("Scale image: click the second point");
-    if (pickedDistance(this.points[0], this.points[1]) < 1e-9) {
-      this.points.pop();
-      this.markPoints.pop();
-      this.drawMarks();
-      return this.say("That is the first point: click a different second point", true);
-    }
-    this.askDistance();
+    if (!hit) return null;
+    const spot = planeCoords(entry, [hit.point.x, hit.point.y, hit.point.z]);
+    return onPicture(entry, spot) ? { point: hit.point.clone(), spot } : null;
   }
 
-  /** Two dots and the line between them, drawn over the model. */
+  /** After the first point the line follows the pointer and its length is shown, so the picture's present scale is seen at once. */
+  private moved(e: PointerEvent) {
+    if (this.points.length !== 1) return;
+    const at = this.under(e);
+    if (!at) return;
+    this.follow = at.point;
+    this.updateMeasured(pickedDistance(this.points[0], at.spot));
+    this.drawMarks();
+  }
+
+  private pick(e: PointerEvent) {
+    const at = this.under(e);
+    if (!at) return this.tell(this.points.length ? "click the second point on the picture" : "click the first point on the picture");
+    if (this.points.length === 1 && pickedDistance(this.points[0], at.spot) < 1e-9) return this.tell("that is the first point: click a different second point");
+    this.points.push(at.spot);
+    this.markPoints.push(at.point);
+    this.follow = null;
+    if (this.points.length === 1) {
+      this.tell("click the second point on the picture");
+      return this.drawMarks();
+    }
+    this.updateMeasured(pickedDistance(this.points[0], this.points[1]));
+    this.drawMarks();
+    this.tell("type the real distance between the two points, then press Enter");
+    if (this.input) {
+      this.input.disabled = false;
+      this.input.focus();
+    }
+  }
+
+  /** The line from the first point to the second point (or to the pointer), with two dots. */
   private drawMarks() {
     this.clearMarks();
     const group = new THREE.Group();
@@ -141,14 +189,17 @@ export class ImageScaleMode {
     dots.renderOrder = 20;
     dots.frustumCulled = false;
     group.add(dots);
-    if (this.markPoints.length === 2) {
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(this.markPoints), new THREE.LineBasicMaterial({ color: MARK_COLOR, depthTest: false }));
+    const end = this.markPoints[1] ?? this.follow;
+    if (this.markPoints.length && end) {
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([this.markPoints[0], end]), new THREE.LineBasicMaterial({ color: MARK_COLOR, depthTest: false }));
       line.renderOrder = 20;
       line.frustumCulled = false;
       group.add(line);
     }
     this.marks = group;
     this.host.viewport.scene.add(group);
+    this.placeLabel();
+    this.host.viewport.wake();
   }
 
   private clearMarks() {
@@ -161,41 +212,76 @@ export class ImageScaleMode {
     this.marks = null;
   }
 
-  private askDistance() {
-    const card = document.createElement("div");
-    card.className = "imgscalecard";
-    const label = document.createElement("label");
-    label.textContent = "Real distance between the two points";
+  /** The measured length, in the card and on the line. */
+  private updateMeasured(length: number) {
+    const text = showNumber(length);
+    if (this.measured) this.measured.textContent = `Measured on the picture: ${text}`;
+    if (!this.label) {
+      this.label = document.createElement("div");
+      this.label.className = "imgdimlabel";
+      this.surface.append(this.label);
+    }
+    this.label.textContent = text;
+  }
+
+  /** The label sits at the middle of the line, wherever the camera is. */
+  private placeLabel() {
+    const end = this.markPoints[1] ?? this.follow;
+    if (!this.label || !this.markPoints.length || !end) {
+      if (this.label) this.label.hidden = true;
+      return;
+    }
+    const middle = this.markPoints[0].clone().add(end).multiplyScalar(0.5).project(this.host.viewport.camera);
+    const canvas = this.host.viewport.renderer.domElement;
+    const rect = canvas.getBoundingClientRect();
+    const parent = (this.surface as HTMLElement).getBoundingClientRect();
+    this.label.hidden = middle.z > 1;
+    this.label.style.left = `${rect.left - parent.left + ((middle.x + 1) / 2) * rect.width}px`;
+    this.label.style.top = `${rect.top - parent.top + ((1 - middle.y) / 2) * rect.height}px`;
+  }
+
+  /** The card's box for the mode: the step, the measured length, the real distance field, Cancel. */
+  private buildBox() {
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    const measured = document.createElement("div");
+    measured.className = "readout";
+    const row = document.createElement("div");
+    row.className = "row";
+    const name = document.createElement("span");
+    name.textContent = "Real distance";
     const input = document.createElement("input");
     input.type = "text";
     input.inputMode = "decimal";
-    input.placeholder = "mm";
-    input.setAttribute("aria-label", "Real distance between the two points, in millimeters");
-    label.append(input);
+    input.disabled = true;
+    input.title = "The real distance between the two points; Enter scales the whole picture so they are this far apart";
+    input.setAttribute("aria-label", "Real distance between the two points");
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") void this.apply();
+      else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !allowedChars(e.key)) e.preventDefault(); // digits, a sign and the decimal character only
+    });
+    row.append(name, input);
     const apply = document.createElement("button");
     apply.textContent = "Apply";
     apply.title = "Scale the whole picture so the two points are this far apart";
+    apply.addEventListener("click", () => void this.apply());
     const cancel = document.createElement("button");
     cancel.textContent = "Cancel";
-    cancel.title = "Leave the picture as it is";
-    apply.addEventListener("click", () => void this.apply(input));
+    cancel.title = "Leave the picture as it is (Esc)";
     cancel.addEventListener("click", () => this.cancel());
-    input.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter") void this.apply(input);
-      else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !allowedChars(e.key)) e.preventDefault(); // digits, a sign and the decimal character only
-    });
-    card.append(label, apply, cancel);
-    document.body.append(card);
-    this.card = card;
-    this.say("Scale image: type the real distance between the two points, then Apply");
-    input.focus();
+    this.hint = hint;
+    this.measured = measured;
+    this.input = input;
+    this.host.card.scaleBox.replaceChildren(hint, measured, row, apply, cancel);
+    this.host.card.setScaling(true);
   }
 
-  private async apply(input: HTMLInputElement) {
+  private async apply() {
     const id = this.id;
-    const distance = parseNumber(input.value);
-    if (id === null || distance === null || !(distance > 0)) return this.say("Type a distance larger than zero", true);
+    const distance = parseNumber(this.input?.value ?? "");
+    if (id === null || this.points.length < 2) return this.tell("click the two points first");
+    if (distance === null || !(distance > 0)) return this.say("Type a distance larger than zero", true);
     try {
       const mesh = await this.host.core.request<MeshData>("image_scale", { image_id: id, first: this.points[0], second: this.points[1], distance });
       this.cancel();

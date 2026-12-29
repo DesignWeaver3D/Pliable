@@ -137,6 +137,9 @@ Seeded on 2026-10-20 from the owner's statements in the decisions log. The owner
 
 - Images are pictures placed on a world plane or a model face, for tracing; they are not bodies and never exported. Image scaling is always two points on the picture and the real distance between them. Several images can be imported (or one duplicated), each on its own plane; they are placed with the Move/Rotate tool and can be flipped; they are traced into sketches; each can be hidden, locked and made see-through. (owner, 2026-12-12)
 - A saved project file (`.plbl`) keeps the pictures and their lock, never the undo history. (owner, 2026-12-12)
+- Importing a picture, or choosing one in the Images list, fills the parameters panel with the Image card: Place on (XY, XZ, YZ with an offset, the selected face, Pick plane), Flip horizontally and vertically, Scale image, Sketch on image, See-through and Lock. The right-click menu of an image row has only Rename, Duplicate and Delete. Putting a picture on a plane drops an earlier move or turn and keeps its size, flips and lock. (owner, 2026-12-29)
+- Scale image works like a construction line with a non-driving dimension: after the first click a line follows the pointer and shows its measured length live; after the second click the real distance is typed in the parameters panel (never a popup) and Enter scales the picture. A click beside the picture only asks again; it is not an error message. (owner, 2026-12-29)
+- Pick base point can land anywhere on a picture, and snaps to its center, corners and edge middles. (owner, 2026-12-29)
 
 ## Sketch
 

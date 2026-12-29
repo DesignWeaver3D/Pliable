@@ -1,4 +1,4 @@
-/** The pictures kept in the document: a list under the datum planes (show or hide, see-through, lock, rename, flip, delete) and each
+/** The pictures kept in the document: a list under the datum planes (show or hide, see-through, lock, rename, delete; the rest of the editing is in imagecard.ts) and each
  *  picture drawn in the view on its plane. Built like datumplanes.ts; the arithmetic is in imagemath.ts. Hide and see-through are
  *  kept by the page for the session (like hiding a sketch); the lock is the document's. */
 import * as THREE from "three";
@@ -20,11 +20,6 @@ export interface ImageHost {
   rename(id: number, name: string): void;
   duplicate(id: number): void;
   setLocked(id: number, locked: boolean): void;
-  flip(id: number, axis: "u" | "v"): void;
-  /** Start the two-point Scale image on this picture. */
-  scale(id: number): void;
-  /** Open a sketch on the picture's plane, for tracing it. */
-  sketchOn(id: number): void;
 }
 
 const PICKED_COLOR = 0xff8a1f;
@@ -60,6 +55,37 @@ export class ImagePlanes {
   /** The drawn picture of an image, for picking a point on it (null while it is hidden). */
   meshOf(id: number): THREE.Mesh | null {
     return this.meshes.get(id) ?? null;
+  }
+
+  /** Snap points of the shown pictures for a point pick: each one's center, corners and edge middles. */
+  snapPoints(): { point: THREE.Vector3; label: string }[] {
+    const out: { point: THREE.Vector3; label: string }[] = [];
+    for (const e of this.list) {
+      if (this.hidden.has(e.id)) continue;
+      const corners = imageCorners(e).map((c) => new THREE.Vector3(...c));
+      out.push({ point: new THREE.Vector3(...e.plane.origin), label: "Image center" });
+      corners.forEach((c, i) => {
+        out.push({ point: c, label: "Image corner" });
+        out.push({ point: c.clone().add(corners[(i + 1) % 4]).multiplyScalar(0.5), label: "Image edge middle" });
+      });
+    }
+    return out;
+  }
+
+  /** Where a ray meets the nearest shown picture (null when it misses them all). */
+  pointUnder(ray: THREE.Raycaster): THREE.Vector3 | null {
+    const meshes = [...this.meshes].filter(([id]) => !this.hidden.has(id)).map(([, m]) => m);
+    return ray.intersectObjects(meshes, false)[0]?.point.clone() ?? null;
+  }
+
+  isSeeThrough(id: number): boolean {
+    return this.seeThrough.has(id);
+  }
+
+  toggleSeeThrough(id: number) {
+    if (!this.seeThrough.delete(id)) this.seeThrough.add(id);
+    this.render();
+    this.draw();
   }
 
   isHidden(id: number): boolean {
@@ -195,12 +221,7 @@ export class ImagePlanes {
         this.render();
         this.draw();
       });
-      const xray = this.toggle("xray", through ? "Make this image solid again" : "See-through: draw this image faint so you can see what is behind it", through, () => {
-        if (through) this.seeThrough.delete(e.id);
-        else this.seeThrough.add(e.id);
-        this.render();
-        this.draw();
-      });
+      const xray = this.toggle("xray", through ? "Make this image solid again" : "See-through: draw this image faint so you can see what is behind it", through, () => this.toggleSeeThrough(e.id));
       const lock = this.toggle(e.locked ? "lock" : "unlock", e.locked ? "Unlock this image" : "Lock this image so it cannot be moved, scaled, flipped or deleted", e.locked, () => this.host.setLocked(e.id, !e.locked));
       const name = document.createElement("span");
       name.className = "bodyname";
@@ -218,10 +239,6 @@ export class ImagePlanes {
         ev.preventDefault();
         this.host.pick(e.id);
         openRowMenuItems(ev.clientX, ev.clientY, [
-          { label: "Scale image", run: () => this.host.scale(e.id), title: "Click two points on the picture and type the real distance between them" },
-          { label: "Sketch on image", run: () => this.host.sketchOn(e.id), title: "Open a sketch on the picture's plane, to trace it" },
-          { label: "Flip horizontally", run: () => this.host.flip(e.id, "u"), title: "Mirror the picture left to right" },
-          { label: "Flip vertically", run: () => this.host.flip(e.id, "v"), title: "Mirror the picture top to bottom" },
           { label: "Rename", run: () => this.rename(e, name), title: "Rename this image" },
           { label: "Duplicate", run: () => this.host.duplicate(e.id), title: "Add a copy of this image right after it" },
           { label: "Delete", run: () => this.host.remove(e.id), title: "Delete this image (Undo brings it back)" },

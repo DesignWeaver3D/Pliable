@@ -5,6 +5,7 @@ import binascii
 import copy
 
 from .. import images, sketchmove
+from ..sketch.planes import plane_normal_to
 from .common import RequestError
 
 
@@ -67,6 +68,12 @@ class ImageHandlers:
                 entry["name"] = name[:80]
             elif kind == "image_lock":
                 entry["locked"] = bool(request.get("locked"))
+            elif kind == "image_place":  # onto another plane: size, flips and lock stay, an earlier move or turn does not
+                if "origin" in request:  # a plane the page picked: its point and normal
+                    plane = plane_normal_to([float(c) for c in request["origin"][:3]], [float(c) for c in request["normal"][:3]])
+                else:
+                    plane = self._sketch_plane(request)
+                entries[entries.index(entry)] = {**entry, "plane": {k: list(plane[k]) for k in ("origin", "normal", "xdir")}}
             elif kind == "image_flip":
                 entries[entries.index(entry)] = images.flipped(entry, str(request.get("axis")))
             elif kind == "image_scale":
