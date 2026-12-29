@@ -16,8 +16,11 @@ def planar_normal(face: TopoDS_Face) -> gp_Dir | None:
     surface = BRepAdaptor_Surface(face)
     if surface.GetType() != GeomAbs_Plane:
         return None
-    normal = surface.Plane().Axis().Direction()
-    if face.Orientation() == TopAbs_REVERSED:
+    plane = surface.Plane()
+    normal = plane.Axis().Direction()
+    # The surface's own normal is x cross y, which is the stored axis only in a right-handed frame; the kernel makes
+    # left-handed ones when it revolves, chamfers or mirrors, and a boolean can hand one to a face it joins.
+    if plane.Direct() == (face.Orientation() == TopAbs_REVERSED):
         normal = normal.Reversed()
     return normal
 
