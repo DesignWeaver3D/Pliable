@@ -3,7 +3,7 @@
 An image is a flat picture on a plane, built like a datum plane: a per-state list in the document, saved in the project
 file. Its entry is a plain dict: `id`, `name`, `plane` ({origin, normal, xdir}; `origin` is the picture's center, its
 width runs along `xdir`, its height along normal x xdir), `width` and `height` (model units), `flip_u` and `flip_v`
-(the picture is mirrored across its own middle line), `locked`, `blob` (SHA-256 hex of the file's bytes), `ext` and
+(the picture is mirrored across its own middle line), `locked`, `opacity` (0.05 to 1; older entries have none, read as 1), `blob` (SHA-256 hex of the file's bytes), `ext` and
 `px` (the size in pixels as the page read it). The bytes live once per document (`Document.image_blobs`), not in the
 entries. No OpenCASCADE here.
 """
@@ -15,6 +15,7 @@ from .sketch.planes import frame
 
 MAX_BYTES = 15 * 1024 * 1024  # an imported file larger than this is refused
 START_WIDTH = 100.0  # model units; a new picture is this wide until it is scaled
+MIN_OPACITY = 0.05  # a picture can be made faint but never invisible
 MAX_SCALE = 1e4  # one Scale image may not change the size by more than this factor either way
 EDGE_TOLERANCE = 1e-6  # how far outside the picture a picked point may lie (model units)
 
@@ -60,6 +61,7 @@ def new_entry(image_id: int, name: str, plane: dict, blob: str, ext: str, px: tu
         "flip_u": False,
         "flip_v": False,
         "locked": False,
+        "opacity": 1.0,
         "blob": blob,
         "ext": ext,
         "px": [int(px[0]), int(px[1])],

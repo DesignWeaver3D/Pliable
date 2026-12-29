@@ -13,6 +13,8 @@ export interface ImageEntry {
   flip_u: boolean;
   flip_v: boolean;
   locked: boolean;
+  /** How solid the picture is drawn, 0.05 to 1 (older projects have none: solid). */
+  opacity?: number;
   /** Content hash of the file's bytes; the bytes come from the core's `image_data`. */
   blob: string;
   ext: string;
@@ -68,10 +70,11 @@ export function pickedDistance(first: [number, number], second: [number, number]
   return Math.hypot(second[0] - first[0], second[1] - first[1]);
 }
 
-/** Opacity of a picture: solid, or see-through. */
-export const SEE_THROUGH_OPACITY = 0.4;
-export function imageOpacity(seeThrough: boolean): number {
-  return seeThrough ? SEE_THROUGH_OPACITY : 1;
+/** How solid a picture is drawn; the row's faint button switches between solid and this. */
+export const FAINT_OPACITY = 0.4;
+export function imageOpacity(e: Pick<ImageEntry, "opacity">): number {
+  const value = e.opacity ?? 1;
+  return Number.isFinite(value) ? Math.min(1, Math.max(0.05, value)) : 1;
 }
 
 /** The largest side of a texture the page keeps (a larger photo is drawn from a reduced copy so it fits the graphics memory). */

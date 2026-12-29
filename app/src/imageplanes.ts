@@ -1,12 +1,12 @@
 /** The pictures kept in the document: a list under the datum planes (show or hide, see-through, lock, rename, delete; the rest of the editing is in imagecard.ts) and each
- *  picture drawn in the view on its plane. Built like datumplanes.ts; the arithmetic is in imagemath.ts. Hide and see-through are
- *  kept by the page for the session (like hiding a sketch); the lock is the document's. */
+ *  picture drawn in the view on its plane. Built like datumplanes.ts; the arithmetic is in imagemath.ts. Hiding is kept by the page
+ *  for the session (like hiding a sketch); the lock and the opacity are the document's. */
 import * as THREE from "three";
 import type { CoreClient } from "./client.ts";
 import { openRowMenuItems } from "./rowmenu.ts";
 import { uiIcon } from "./icons.ts";
 import { deleteButton } from "./deletebutton.ts";
-import { imageCorners, imageOpacity, imageUvs, type ImageEntry } from "./imagemath.ts";
+import { FAINT_OPACITY, imageCorners, imageOpacity, imageUvs, type ImageEntry } from "./imagemath.ts";
 import { loadTexture } from "./imagetexture.ts";
 
 export interface ImageHost {
@@ -20,6 +20,7 @@ export interface ImageHost {
   rename(id: number, name: string): void;
   duplicate(id: number): void;
   setLocked(id: number, locked: boolean): void;
+  setOpacity(id: number, value: number): void;
 }
 
 const PICKED_COLOR = 0xff8a1f;
@@ -29,7 +30,6 @@ const DRAW_ORDER = 1; // below the datum planes (3), the sketches' curves (4) an
 export class ImagePlanes {
   private list: ImageEntry[] = [];
   private readonly hidden = new Set<number>();
-  private readonly seeThrough = new Set<number>();
   private readonly textures = new Map<string, THREE.Texture | "loading">();
   private readonly group = new THREE.Group();
   private readonly meshes = new Map<number, THREE.Mesh>();
@@ -78,13 +78,11 @@ export class ImagePlanes {
     return ray.intersectObjects(meshes, false)[0]?.point.clone() ?? null;
   }
 
-  isSeeThrough(id: number): boolean {
-    return this.seeThrough.has(id);
-  }
-
-  toggleSeeThrough(id: number) {
-    if (!this.seeThrough.delete(id)) this.seeThrough.add(id);
-    this.render();
+  /** Draw a picture at an opacity right now (the card's slider is being dragged); the document keeps it once the slider is released. */
+  previewOpacity(id: number, value: number) {
+    for (const child of this.group.children) {
+      if (child.userData.imageId === id) ((child as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = imageOpacity({ opacity: value });
+    }
     this.draw();
   }
 
@@ -110,7 +108,7 @@ export class ImagePlanes {
   setList(list: ImageEntry[]) {
     if (JSON.stringify(list) === JSON.stringify(this.list)) return;
     this.list = list;
-    for (const set of [this.hidden, this.seeThrough]) for (const id of [...set]) if (!list.some((e) => e.id === id)) set.delete(id);
+    for (const id of [...this.hidden]) if (!list.some((e) => e.id === id)) this.hidden.delete(id);
     if (this.picked !== null && !list.some((e) => e.id === this.picked)) this.picked = null;
     for (const [blob, texture] of [...this.textures]) {
       if (list.some((e) => e.blob === blob)) continue;
@@ -172,9 +170,12 @@ export class ImagePlanes {
       map: map ?? null,
       color: map ? 0xffffff : PLACEHOLDER_COLOR,
       transparent: true,
-      opacity: map ? imageOpacity(this.seeThrough.has(e.id)) : 0.25,
+      opacity: map ? imageOpacity(e) : 0.25,
       side: THREE.DoubleSide,
       depthWrite: false,
+      polygonOffset: true, // sits just behind anything drawn on its own plane (a sketch traced on it), so those lines show
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
       toneMapped: false,
     });
     const mesh = new THREE.Mesh(geometry, material);
@@ -212,7 +213,7 @@ export class ImagePlanes {
     list.replaceChildren();
     for (const e of this.list) {
       const hidden = this.hidden.has(e.id);
-      const through = this.seeThrough.has(e.id);
+      const through = imageOpacity(e) < 1;
       const row = document.createElement("div");
       row.className = "bodyrow keptrow" + (hidden ? " dim" : "") + (e.locked ? " locked" : "");
       const eye = this.toggle(hidden ? "eyeOff" : "eye", hidden ? "Show this image" : "Hide this image", false, () => {
@@ -221,7 +222,7 @@ export class ImagePlanes {
         this.render();
         this.draw();
       });
-      const xray = this.toggle("xray", through ? "Make this image solid again" : "See-through: draw this image faint so you can see what is behind it", through, () => this.toggleSeeThrough(e.id));
+      const xray = this.toggle("xray", through ? "Make this image solid again" : "See-through: draw this image faint so you can see what is behind it", through, () => this.host.setOpacity(e.id, through ? 1 : FAINT_OPACITY));
       const lock = this.toggle(e.locked ? "lock" : "unlock", e.locked ? "Unlock this image" : "Lock this image so it cannot be moved, scaled, flipped or deleted", e.locked, () => this.host.setLocked(e.id, !e.locked));
       const name = document.createElement("span");
       name.className = "bodyname";

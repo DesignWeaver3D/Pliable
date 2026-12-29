@@ -3,6 +3,7 @@
 import base64
 import binascii
 import copy
+import math
 
 from .. import images, sketchmove
 from ..sketch.planes import plane_normal_to
@@ -56,7 +57,7 @@ class ImageHandlers:
     def _image_edit(self, request: dict, kind: str) -> bytes:
         document = self._require_document()
         entries = document.image_list()
-        entry = self._image_entry(entries, request, editing=kind not in ("image_rename", "image_lock"))
+        entry = self._image_entry(entries, request, editing=kind not in ("image_rename", "image_lock", "image_opacity"))
         extra = {}
         try:
             if kind == "image_delete":
@@ -69,11 +70,27 @@ class ImageHandlers:
             elif kind == "image_lock":
                 entry["locked"] = bool(request.get("locked"))
             elif kind == "image_place":  # onto another plane: size, flips and lock stay, an earlier move or turn does not
-                if "origin" in request:  # a plane the page picked: its point and normal
-                    plane = plane_normal_to([float(c) for c in request["origin"][:3]], [float(c) for c in request["normal"][:3]])
+                if "origin" in request:  # a plane the page picked: its point and normal, moved along the normal by the offset
+                    normal = [float(c) for c in request["normal"][:3]]
+                    plane = plane_normal_to([float(c) for c in request["origin"][:3]], normal)
+                    shift = float(request.get("offset", 0))
+                    plane["origin"] = [plane["origin"][k] + shift * plane["normal"][k] for k in range(3)]
                 else:
                     plane = self._sketch_plane(request)
                 entries[entries.index(entry)] = {**entry, "plane": {k: list(plane[k]) for k in ("origin", "normal", "xdir")}}
+            elif kind == "image_shift":  # along its normal, keeping everything else (the offset box of the Image card)
+                shift = float(request["distance"])
+                if not math.isfinite(shift):
+                    raise RequestError("The offset must be a number")
+                n = entry["plane"]["normal"]
+                norm = math.sqrt(sum(c * c for c in n)) or 1.0
+                origin = [entry["plane"]["origin"][k] + shift * n[k] / norm for k in range(3)]
+                entries[entries.index(entry)] = {**entry, "plane": {**entry["plane"], "origin": origin}}
+            elif kind == "image_opacity":
+                value = float(request["opacity"])
+                if not math.isfinite(value):
+                    raise RequestError("The opacity must be a number")
+                entry["opacity"] = min(1.0, max(images.MIN_OPACITY, value))
             elif kind == "image_flip":
                 entries[entries.index(entry)] = images.flipped(entry, str(request.get("axis")))
             elif kind == "image_scale":

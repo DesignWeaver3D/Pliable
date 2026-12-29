@@ -46,9 +46,11 @@ test("a model point becomes plane coordinates from the center, and the picture's
   near(pickedDistance([0, 0], [3, 4]), 5);
 });
 
-test("see-through draws at 40 percent and a huge photo is reduced to a 4096 side", () => {
-  assert.equal(imageOpacity(false), 1);
-  assert.equal(imageOpacity(true), 0.4);
+test("a picture's opacity is kept between 5 and 100 percent and a huge photo is reduced to a 4096 side", () => {
+  assert.equal(imageOpacity({}), 1);
+  assert.equal(imageOpacity({ opacity: 0.4 }), 0.4);
+  assert.equal(imageOpacity({ opacity: 0 }), 0.05);
+  assert.equal(imageOpacity({ opacity: NaN }), 1);
   assert.deepEqual(textureSize([8000, 4000]), [4096, 2048]);
   assert.deepEqual(textureSize([800, 600]), [800, 600]);
 });

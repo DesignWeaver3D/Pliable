@@ -1204,6 +1204,7 @@ const imagePlanes = new ImagePlanes({
   rename: (id, name) => keptRequest("image_rename", { image_id: id, name }),
   duplicate: (id) => keptRequest("image_duplicate", { image_id: id }),
   setLocked: (id, locked) => keptRequest("image_lock", { image_id: id, locked }),
+  setOpacity: (id, opacity) => keptRequest("image_opacity", { image_id: id, opacity }),
 });
 // What to do with the picked picture is in the Image card of the parameters panel (imagecard.ts), not in its right-click menu.
 const imageCard = new ImageCard($("imagecard"), {
@@ -1211,6 +1212,7 @@ const imageCard = new ImageCard($("imagecard"), {
   edit: (kind, args) => keptRequest(kind, args),
   pickPlane: () => toolPanel.host.pickPlane?.() ?? Promise.resolve(null),
   selectedFace: () => (app.currentSels.length === 1 && app.currentSels[0].kind === "face" ? app.currentSels[0].id : null),
+  previewOpacity: (id, value) => imagePlanes.previewOpacity(id, value),
   scale: (id) => imageScale.start(id),
   sketchOn: (id) => startSketchOnImage(id),
 });
@@ -1267,6 +1269,7 @@ function startSketchOnImage(id: number) {
     status.classList.add("error");
     return;
   }
+  pickRow(null); // the sketch panel replaces the Image card while sketching
   sketch.start(entry.plane);
 }
 viewport.profileTargets = () => (sketch.active ? [] : keptSketches.fillTargets());

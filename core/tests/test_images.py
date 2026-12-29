@@ -110,6 +110,28 @@ def test_place_puts_the_picture_on_another_plane_and_forgets_a_move():
     assert header(session.handle({"type": "undo"}))["images"][0]["locked"] is False
 
 
+def test_shift_and_opacity_and_a_picked_plane_with_an_offset():
+    session = block_session()
+    add(session)
+    header(session.handle({"type": "image_move", "image_id": 1, "params": {"rx": 90}, "commit": True}))  # stands up: normal now along -Y or +Y
+    before = session.document.image_list()[0]["plane"]
+    entry = edit(session, "image_shift", distance=5)["images"][0]
+    moved = [entry["plane"]["origin"][k] - before["origin"][k] for k in range(3)]
+    assert moved == pytest.approx([5 * before["normal"][k] for k in range(3)], abs=1e-9)
+    assert entry["plane"]["xdir"] == before["xdir"]
+    with pytest.raises(RequestError):
+        edit(session, "image_shift", distance=float("nan"))
+    assert edit(session, "image_opacity", opacity=0.3)["images"][0]["opacity"] == pytest.approx(0.3)
+    assert edit(session, "image_opacity", opacity=0)["images"][0]["opacity"] == pytest.approx(images.MIN_OPACITY)
+    edit(session, "image_lock", locked=True)
+    assert edit(session, "image_opacity", opacity=1)["images"][0]["opacity"] == 1  # display, so a locked picture may change it
+    with pytest.raises(RequestError):
+        edit(session, "image_shift", distance=1)
+    edit(session, "image_lock", locked=False)
+    entry = edit(session, "image_place", origin=[0, 0, 1], normal=[0, 0, 1], offset=4)["images"][0]
+    assert entry["plane"]["origin"] == pytest.approx([0, 0, 5])
+
+
 def test_flip_toggles_one_axis_and_is_undoable():
     session = block_session()
     add(session)

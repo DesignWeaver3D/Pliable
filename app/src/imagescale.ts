@@ -117,19 +117,24 @@ export class ImageScaleMode {
     this.say(`Scale image: ${text} (Esc cancels)`);
   }
 
+  private onLabel(e: Event): boolean {
+    return e.target instanceof Node && !!this.label?.contains(e.target);
+  }
+
   private swallow(e: Event) {
+    if (this.onLabel(e)) return; // the measured value can be double-clicked and typed over
     e.stopPropagation();
     e.stopImmediatePropagation();
   }
 
   private press(e: PointerEvent) {
-    if (e.button !== 0) return; // other buttons keep moving the view
+    if (e.button !== 0 || this.onLabel(e)) return; // other buttons keep moving the view
     this.swallow(e);
     this.down = { x: e.clientX, y: e.clientY };
   }
 
   private release(e: PointerEvent) {
-    if (e.button !== 0 || !this.down) return;
+    if (e.button !== 0 || !this.down || this.onLabel(e)) return;
     this.swallow(e);
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
     this.down = null;
@@ -185,13 +190,13 @@ export class ImageScaleMode {
   private drawMarks() {
     this.clearMarks();
     const group = new THREE.Group();
-    const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(this.markPoints), new THREE.PointsMaterial({ color: MARK_COLOR, size: 9, sizeAttenuation: false, depthTest: false }));
+    const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(this.markPoints), new THREE.PointsMaterial({ color: MARK_COLOR, size: 9, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true }));
     dots.renderOrder = 20;
     dots.frustumCulled = false;
     group.add(dots);
     const end = this.markPoints[1] ?? this.follow;
     if (this.markPoints.length && end) {
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([this.markPoints[0], end]), new THREE.LineBasicMaterial({ color: MARK_COLOR, depthTest: false }));
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([this.markPoints[0], end]), new THREE.LineBasicMaterial({ color: MARK_COLOR, depthTest: false, depthWrite: false, transparent: true }));
       line.renderOrder = 20;
       line.frustumCulled = false;
       group.add(line);
@@ -213,15 +218,49 @@ export class ImageScaleMode {
   }
 
   /** The measured length, in the card and on the line. */
+  private measuredText = "";
   private updateMeasured(length: number) {
     const text = showNumber(length);
+    this.measuredText = text;
     if (this.measured) this.measured.textContent = `Measured on the picture: ${text}`;
     if (!this.label) {
       this.label = document.createElement("div");
       this.label.className = "imgdimlabel";
+      this.label.addEventListener("dblclick", () => this.editLabel());
       this.surface.append(this.label);
     }
-    this.label.textContent = text;
+    if (!this.label.querySelector("input")) this.label.textContent = text;
+    this.label.classList.toggle("editable", this.points.length === 2);
+    this.label.title = this.points.length === 2 ? "Double-click to type the real distance here" : "";
+  }
+
+  /** Double-clicking the measured value turns it into the real-distance field, right on the line; Enter scales, Esc leaves the field. */
+  private editLabel() {
+    if (this.points.length < 2 || !this.label || this.label.querySelector("input")) return;
+    const label = this.label;
+    const field = document.createElement("input");
+    field.type = "text";
+    field.inputMode = "decimal";
+    field.size = 8;
+    field.value = this.input?.value ?? "";
+    field.setAttribute("aria-label", "Real distance between the two points");
+    const finish = () => {
+      if (this.input) this.input.value = field.value;
+      label.textContent = this.measuredText;
+      this.input?.focus();
+    };
+    field.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        if (this.input) this.input.value = field.value;
+        void this.apply();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        finish();
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !allowedChars(e.key)) e.preventDefault();
+    });
+    label.replaceChildren(field);
+    field.focus();
   }
 
   /** The label sits at the middle of the line, wherever the camera is. */

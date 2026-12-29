@@ -55,7 +55,9 @@ Replies to `tool_preview`/`tool_commit` also carry `preview` (bool) and `selecti
 | `image_data` | `blob` (an entry's hash) | `{data, ext}`: the file's bytes in base64, for the page to draw |
 | `image_scale` | `image_id`, `first` and `second` ([u, v] on the picture's plane from its center, model units), `distance` | a mesh reply: the picture scaled uniformly about `first` so the two points are `distance` apart |
 | `image_flip` | `image_id`, `axis` "u" or "v" | a mesh reply: the picture mirrored across its vertical or horizontal middle line |
-| `image_place` | `image_id`, and a plane as for `sketch_start` (`plane` and `offset`, or `face`), or `origin` and `normal` | a mesh reply: the picture put on that plane, centered on its origin; size, flips and lock stay, an earlier move does not |
+| `image_place` | `image_id`, and a plane as for `sketch_start` (`plane` and `offset`, or `face`), or `origin` and `normal` (with an optional `offset` along the normal) | a mesh reply: the picture put on that plane, centered on its origin; size, flips and lock stay, an earlier move does not |
+| `image_shift` | `image_id`, `distance` | a mesh reply: the picture moved that far along its normal, nothing else changed |
+| `image_opacity` | `image_id`, `opacity` (0.05 to 1) | a mesh reply: the picture drawn that solid; allowed on a locked picture |
 | `image_move` | `image_id`, `params` (the Move/Rotate values, as `sketch_move`), optional `commit` | without `commit`: `{image_id, plane, handles}`; with it a mesh reply (with `imageId` for Apply to Copy) |
 | `image_rename`, `image_lock`, `image_duplicate`, `image_delete` | `image_id`; `name`; `locked`; | a mesh reply (duplicate adds `imageId` of the copy); a locked image refuses every edit except renaming and unlocking |
 | `dimension_edit` | `selection`, `dimension`, `value`, `commit`, `flip?` | the same mesh reply as `tool_preview` / `tool_commit`: sets an editable dimension (see `edit` below) through the matching tool; `commit` false is the live preview, true is one undo step; an impossible edit is an error reply with a one-line reason |
