@@ -108,11 +108,11 @@ Rules for keeping it:
 
 ### Images (the Image card, scale feedback and base point were built without a browser check)
 
-- [ ] Choose an image row (or import one): the parameters panel shows the Image card. XY, XZ, YZ with an offset, Selected face and Pick plane put the picture there; Flip horizontally and vertically, the Opacity slider and Lock work; Enter in Offset moves the picture along its normal at once, and the offset also applies to Selected face and Pick plane; the row's right-click menu has only Rename, Duplicate and Delete.
-- [ ] Scale image from the card: after the first click an orange line follows the pointer with its measured length on it, visible from both sides of the picture (double-click the value after the second click to type the real distance on the line); after the second click type the real distance in the card and press Enter. A click beside the picture shows a plain hint that goes away on the next good click. Esc and Cancel leave the mode.
+- [ ] Image card: Enter in Offset moves the picture along its normal at once, and the offset also applies to Selected face and Pick plane; Flip horizontally and vertically, the Opacity slider and Lock work; the row's right-click menu has only Rename, Duplicate and Delete.
+- [ ] Scale image: a click beside the picture shows a plain hint that goes away on the next good click; Esc and Cancel leave the mode.
 - [ ] Move/Rotate on a picture: Pick base point lands anywhere on the picture and snaps to its center, corners and edge middles.
-- [ ] Sketch on image: the sketch panel replaces the Image card and the sketch lines show on the picture without making it faint. After keeping it, move, Place on another plane, shift (Offset + Enter) and scale the picture: the sketch goes with it (one Undo brings both back); the sketch row's right-click menu has Detach from image and its tooltip names the picture. The picture itself does not show the sketch moving during the Move/Rotate preview, only when you Apply.
-- [ ] Right-drag orbit goes all the way over the top and upside down with no stop in both directions. Settings > Orbit style: Trackball (default) turns about the screen's vertical axis, Turntable keeps the horizon level; the standard views and the cube make the view upright again.
+- [ ] Attached sketches: Place on another plane, shift (Offset + Enter) and scale the picture carry the sketch with it (one Undo brings both back); the sketch row's tooltip names the picture. Moving a sketch with Move/Rotate while a picture is locked is refused with a message. The picture and sketch do not show each other moving during the Move/Rotate preview, only when you Apply.
+- [ ] Settings > Orbit style > Turntable keeps the horizon level and stops just short of straight up and straight down; switching to it from a rolled trackball view sets the view upright; the standard views and the cube make the view upright again.
 
 ### Decisions
 
