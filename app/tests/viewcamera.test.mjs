@@ -13,7 +13,7 @@ function viewport(extra = {}) {
     perspectiveCamera,
     orthoCamera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000),
     camera: perspectiveCamera,
-    controls: { target: new THREE.Vector3(), updates: 0, object: perspectiveCamera, update() { this.updates++; } },
+    controls: { target: new THREE.Vector3(), updates: 0, object: perspectiveCamera, update() { this.updates++; }, uprightView() { this.object.up.set(0, 0, 1); } },
     scene: new THREE.Scene(),
     keyLight: new THREE.DirectionalLight(),
     orthoHalf: 5,

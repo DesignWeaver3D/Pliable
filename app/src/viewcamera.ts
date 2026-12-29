@@ -36,6 +36,7 @@ export function lookFrom(view: CameraContext, direction: THREE.Vector3) {
   const d = direction.clone().normalize();
   if (Math.abs(d.z) > 0.9999) d.y -= 1e-4; // keep "up" defined
   d.normalize();
+  view.controls.uprightView();
   const distance = view.camera.position.distanceTo(view.controls.target);
   view.camera.position.copy(view.controls.target).addScaledVector(d, distance);
   view.controls.update();
@@ -59,6 +60,7 @@ export function setOrthographic(view: CameraContext, on: boolean) {
   }
   if (on) to.position.copy(from.position);
   to.quaternion.copy(from.quaternion);
+  to.up.copy(from.up);
   from.remove(view.keyLight);
   view.scene.remove(from);
   to.add(view.keyLight);
@@ -91,6 +93,7 @@ export function returnFromSketchView(view: CameraContext) {
 export function setView(view: CameraContext, name: string) {
   const direction = STANDARD_VIEWS[name];
   if (!direction) return;
+  view.controls.uprightView();
   const distance = view.camera.position.distanceTo(view.controls.target);
   view.camera.position.copy(view.controls.target).addScaledVector(direction, distance);
   view.controls.update();
@@ -104,6 +107,7 @@ export function alignToFace(view: CameraContext, faceId: number): boolean {
   if (!direction) return false;
   if (Math.abs(direction.z) > 0.9999) direction.y -= 1e-4; // keep "up" defined
   direction.normalize();
+  view.controls.uprightView();
   const distance = view.camera.position.distanceTo(view.controls.target);
   view.camera.position.copy(view.controls.target).addScaledVector(direction, distance);
   view.controls.update();

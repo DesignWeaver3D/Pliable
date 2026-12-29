@@ -1,7 +1,7 @@
 /** The 3D view: the scene, the model mesh and the state of selection and drags. Each job (camera, picking, look, input, ...) is a view*.ts module that takes the Viewport as its context. */
 import * as THREE from "three";
 import { viewPlane, type ViewPlane } from "./viewplane.ts";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { FreeOrbitControls } from "./vieworbit.ts";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { Mark } from "./viewportmark.ts";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
@@ -67,7 +67,7 @@ export class Viewport {
   readonly keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
   aspect = 1;
   readonly renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  controls: OrbitControls;
+  controls: FreeOrbitControls;
   lastClip = 0;
   model = new THREE.Group();
   /** The merged mesh of the whole model: the arrays that picking, face numbers and fitting read. It is never drawn (see `bodyMeshes`). */
@@ -266,7 +266,7 @@ export class Viewport {
     for (const c of [this.perspectiveCamera, this.orthoCamera]) c.up.set(0, 0, 1);
     this.camera.add(this.keyLight);
     this.scene.add(this.camera);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = new FreeOrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.addEventListener("change", () => returnFromSketchView(this));
     // Navigation: left selects (and drags tools), right orbits,
