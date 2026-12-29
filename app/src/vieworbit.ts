@@ -1,12 +1,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { orbitStep, WORLD_Z } from "./orbitmath.ts";
+import { orbitStep, WORLD_Z, type OrbitStyle } from "./orbitmath.ts";
 
 /** The view's controls: pan and zoom as in OrbitControls, but orbiting is free all the way around (no stop at the poles; see orbitmath.ts). The right-drag and the damping feel are unchanged: OrbitControls collects the drag as angles, this class applies them. */
 export class FreeOrbitControls extends OrbitControls {
   // No initializers: OrbitControls calls update() inside its own constructor, before a subclass's fields are set, so these start undefined and update() reads them as 0.
   private pendingTheta!: number;
   private pendingPhi!: number;
+  /** Turntable or trackball (the Orbit style setting); the trackball until it is set. */
+  style!: OrbitStyle;
 
   /** Make `up` the camera's up direction (the standard views and "look from" call it with the world Z axis, so an upside-down view becomes upright). */
   setUp(up: THREE.Vector3) {
@@ -37,7 +39,7 @@ export class FreeOrbitControls extends OrbitControls {
     this.pendingTheta -= theta;
     this.pendingPhi -= phi;
     if (theta !== 0 || phi !== 0) {
-      const step = orbitStep(this.object.position.clone().sub(this.target), this.object.up, theta, phi);
+      const step = orbitStep(this.object.position.clone().sub(this.target), this.object.up, theta, phi, this.style ?? "trackball");
       this.object.position.copy(this.target).add(step.offset);
       this.object.up.copy(step.up);
       this.refreshFrame();

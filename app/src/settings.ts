@@ -31,12 +31,14 @@ export interface Settings {
   showScaleCubes: boolean;
   /** How tool buttons that show a name are laid out: "inline" puts the icon beside the name, "stacked" puts a larger icon above it. */
   buttonStyle: "inline" | "stacked";
+  /** How right-drag orbits: "trackball" turns about the screen's vertical axis, "turntable" about the model's vertical (Z) axis. Both go all the way around. */
+  orbitStyle: "trackball" | "turntable";
   /** Size of the whole interface in percent (50 to 300, steps of 5). It scales through the desktop window's page zoom, so it does nothing in a browser tab. */
   interfaceScale: number;
 }
 
 const KEY = "pliable.settings";
-const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true, buttonStyle: "inline", interfaceScale: 100 };
+const DEFAULTS: Settings = { edgePickPx: 5, vertexPickPx: 8, seeThrough: false, seeThroughOpacity: 12, sharpAngle: 30, boxKind: "auto", randomBodyColors: true, glossyLook: true, material: DEFAULT_MATERIAL_ID, displayDecimals: DEFAULT_DECIMALS, decimalComma: false, showScaleCubes: true, buttonStyle: "inline", orbitStyle: "trackball", interfaceScale: 100 };
 
 export const settings: Settings = { ...DEFAULTS };
 const listeners: Array<() => void> = [];
@@ -50,6 +52,7 @@ try {
   /* storage can be blocked; defaults apply */
 }
 if (settings.buttonStyle !== "stacked") settings.buttonStyle = "inline"; // only the two known values
+if (settings.orbitStyle !== "turntable") settings.orbitStyle = "trackball";
 settings.interfaceScale = clampScale(settings.interfaceScale);
 setDecimals(settings.displayDecimals);
 setDecimalComma(settings.decimalComma);
@@ -124,6 +127,7 @@ export const SETTING_ENTRIES: { id: string; label: string; keywords: string[] }[
   { id: "glossyLook", label: "Glossy plastic look", keywords: ["material", "shiny", "gloss", "realistic", "reflection", "flat", "graphics", "slow"] },
   { id: "material", label: "Default material", keywords: ["body", "plastic", "pla", "petg", "abs", "asa", "resin", "metal", "steel", "aluminium", "copper", "gold", "silver", "titanium", "cobalt", "look", "density"] },
   { id: "buttonStyle", label: "Button style", keywords: ["tool buttons", "icons", "stacked", "in-line", "inline", "names", "labels", "toolbar", "larger icons"] },
+  { id: "orbitStyle", label: "Orbit style", keywords: ["trackball", "turntable", "rotate view", "navigation", "mouse", "free orbit", "tumble", "right drag"] },
   { id: "interfaceScale", label: "Interface scale", keywords: ["zoom", "size", "bigger", "larger", "text", "icons", "buttons", "ui", "dpi", "percent", "desktop app"] },
   { id: "hints", label: "Hints", keywords: ["tips", "help line", "learning", "turn off"] },
   { id: "keys", label: "Keyboard shortcuts", keywords: ["hotkeys", "bindings", "rebind"] },
@@ -151,6 +155,8 @@ export function settingValue(id: string): string {
       return settings.randomBodyColors ? "on" : "off";
     case "buttonStyle":
       return settings.buttonStyle === "stacked" ? "stacked" : "in-line";
+    case "orbitStyle":
+      return settings.orbitStyle;
     case "interfaceScale":
       return `${settings.interfaceScale} %`;
     case "hints":
@@ -213,6 +219,22 @@ export function createSettingsWindow(host: HTMLElement) {
   styleSelect.onchange = () => updateSettings({ buttonStyle: styleSelect.value as Settings["buttonStyle"] });
   styleRow.append(styleText, styleSelect);
   onSettingsChange(() => (styleSelect.value = settings.buttonStyle));
+  const orbitRow = document.createElement("label");
+  orbitRow.title = "How right-drag turns the view. Trackball turns about the screen's vertical axis, so you can tumble the model in any direction. Turntable turns about the model's vertical axis and keeps the horizon level. Both go all the way around.";
+  const orbitText = document.createElement("span");
+  orbitText.textContent = "Orbit style";
+  const orbitSelect = document.createElement("select");
+  for (const [value, name] of [["trackball", "Trackball (turn any direction)"], ["turntable", "Turntable (level horizon)"]]) {
+    const o = document.createElement("option");
+    o.value = value;
+    o.textContent = name;
+    orbitSelect.append(o);
+  }
+  orbitSelect.title = orbitRow.title;
+  orbitSelect.value = settings.orbitStyle;
+  orbitSelect.onchange = () => updateSettings({ orbitStyle: orbitSelect.value as Settings["orbitStyle"] });
+  orbitRow.append(orbitText, orbitSelect);
+  onSettingsChange(() => (orbitSelect.value = settings.orbitStyle));
   const scaleRow = document.createElement("label");
   scaleRow.title = "Make text, icons and buttons larger or smaller, from 50 to 300 percent. Works in the desktop app only; a browser tab uses the browser's own zoom (Ctrl and +)";
   const scaleText = document.createElement("span");
@@ -309,6 +331,7 @@ export function createSettingsWindow(host: HTMLElement) {
   };
   const build = () => {
     styleRow.dataset.setting = "buttonStyle";
+    orbitRow.dataset.setting = "orbitStyle";
     scaleRow.dataset.setting = "interfaceScale";
     hintsRow.dataset.setting = "hints";
     commaRow.dataset.setting = "decimalComma";
@@ -327,6 +350,7 @@ export function createSettingsWindow(host: HTMLElement) {
     commaRow,
     slider("Sharp edge angle", "sharpAngle", 5, 90, "Sharp edges selects connected edges whose faces meet at this angle or more."),
     styleRow,
+    orbitRow,
     scaleRow,
     slider("See-through opacity", "seeThroughOpacity", 0, 60, "How visible the faces stay while see-through is on. 0 is fully clear; higher shows the surface more."),
     colorsRow,

@@ -37,3 +37,18 @@ test("upside down, a turn is reversed so a drag looks the same on screen", () =>
   const flipped = orbitStep(V(10, 0, 0), V(0, 0, -1), 0.3, 0);
   near(upright.offset.y, -flipped.offset.y);
 });
+
+test("a trackball turns about the screen's vertical axis, so a tilted view rolls", () => {
+  // looking down from above (camera on +Z, up along +Y): turning about the screen's vertical axis swings the camera sideways
+  const r = orbitStep(V(0, 0, 10), V(0, 1, 0), Math.PI / 2, 0, "trackball");
+  near(r.offset.z, 0); near(Math.abs(r.offset.x), 10); near(r.up.y, 1);
+  // the turntable would only spin about world Z and leave the camera over the model
+  const t = orbitStep(V(0, 0, 10), V(0, 1, 0), Math.PI / 2, 0, "turntable");
+  near(t.offset.z, 10);
+});
+
+test("at the horizon both styles turn the same way", () => {
+  const a = orbitStep(V(10, 0, 0), V(0, 0, 1), 0.7, 0, "trackball");
+  const b = orbitStep(V(10, 0, 0), V(0, 0, 1), 0.7, 0, "turntable");
+  near(a.offset.x, b.offset.x); near(a.offset.y, b.offset.y);
+});

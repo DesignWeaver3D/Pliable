@@ -268,6 +268,7 @@ export class Viewport {
     this.scene.add(this.camera);
     this.controls = new FreeOrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
+    this.controls.style = settings.orbitStyle;
     this.controls.addEventListener("change", () => returnFromSketchView(this));
     // Navigation: left selects (and drags tools), right orbits,
     // middle pans, the wheel zooms toward the cursor.
@@ -291,6 +292,7 @@ export class Viewport {
     window.addEventListener("resize", () => this.resize());
     new ResizeObserver(() => this.resize()).observe(this.renderer.domElement.parentElement!); // the docked panel changes the view's size without a window resize
     onSettingsChange(() => {
+      this.controls.style = settings.orbitStyle;
       applySeeThrough(this);
       applyBodyColors(this);
     });
