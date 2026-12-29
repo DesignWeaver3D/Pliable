@@ -1,7 +1,7 @@
 /** The Delete key for the project lists: which objects it removes. Bodies selected in the list or the view go together as one
  *  undo step; a sketch or datum plane row that was clicked goes alone. The key does nothing while typing, in a sketch or with a tool form open. */
 export interface RowRef {
-  list: "sketch" | "datum";
+  list: "sketch" | "datum" | "image";
   id: number;
 }
 

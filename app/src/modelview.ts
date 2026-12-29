@@ -2,6 +2,7 @@
 import type { CoreClient, MeshData } from "./client.ts";
 import { perf } from "./devtiming.ts";
 import type { DatumPlane, MirrorMode } from "./datumcorners.ts";
+import type { ImageEntry } from "./imagemath.ts";
 import type { Dimension, DimensionOverlay } from "./dimensions.ts";
 import type { Sel, Viewport } from "./viewport.ts";
 import { showImportNotice } from "./alpha.ts";
@@ -24,6 +25,7 @@ export interface ModelViewDeps {
   readonly loadedSample: string;
   onSketches(list: { id: number; name: string; rev: number }[]): void;
   onDatums(list: DatumPlane[], mirror: MirrorMode | null): void;
+  onImages(list: ImageEntry[]): void;
   setChosenSketch(id: number | null): void;
   setSelection(sels: Sel[]): void;
   /** Called whenever the undo state or the open sketch may have changed. */
@@ -59,6 +61,7 @@ export function createModelView(d: ModelViewDeps) {
       d.bodyList.setBodies(bodiesOf(mesh), bodyView.hidden, bodyView.ghost, bodyView.focus?.body ?? null);
       d.onSketches(mesh.header.sketches ?? []);
       d.onDatums(mesh.header.datums ?? [], mesh.header.mirror ?? null);
+      d.onImages(mesh.header.images ?? []);
     }
     app.modelHistory = { undo: !!mesh.header.canUndo, redo: !!mesh.header.canRedo };
     app.modelState = typeof mesh.header.state === "string" ? mesh.header.state : null;

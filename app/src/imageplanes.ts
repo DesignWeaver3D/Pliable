@@ -1,0 +1,262 @@
+/** The pictures kept in the document: a list under the datum planes (show or hide, see-through, lock, rename, flip, delete) and each
+ *  picture drawn in the view on its plane. Built like datumplanes.ts; the arithmetic is in imagemath.ts. Hide and see-through are
+ *  kept by the page for the session (like hiding a sketch); the lock is the document's. */
+import * as THREE from "three";
+import type { CoreClient } from "./client.ts";
+import { openRowMenuItems } from "./rowmenu.ts";
+import { uiIcon } from "./icons.ts";
+import { deleteButton } from "./deletebutton.ts";
+import { imageCorners, imageOpacity, imageUvs, type ImageEntry } from "./imagemath.ts";
+import { loadTexture } from "./imagetexture.ts";
+
+export interface ImageHost {
+  core: CoreClient;
+  scene: THREE.Scene;
+  list: HTMLElement;
+  count: HTMLElement;
+  /** A row was clicked: the Delete key then removes it, and Move/Rotate moves it (see listdelete.ts). */
+  pick(id: number): void;
+  remove(id: number): void;
+  rename(id: number, name: string): void;
+  duplicate(id: number): void;
+  setLocked(id: number, locked: boolean): void;
+  flip(id: number, axis: "u" | "v"): void;
+  /** Start the two-point Scale image on this picture. */
+  scale(id: number): void;
+  /** Open a sketch on the picture's plane, for tracing it. */
+  sketchOn(id: number): void;
+}
+
+const PICKED_COLOR = 0xff8a1f;
+const PLACEHOLDER_COLOR = 0x8890a0;
+const DRAW_ORDER = 1; // below the datum planes (3), the sketches' curves (4) and their tinted regions
+
+export class ImagePlanes {
+  private list: ImageEntry[] = [];
+  private readonly hidden = new Set<number>();
+  private readonly seeThrough = new Set<number>();
+  private readonly textures = new Map<string, THREE.Texture | "loading">();
+  private readonly group = new THREE.Group();
+  private readonly meshes = new Map<number, THREE.Mesh>();
+  private picked: number | null = null;
+  private preview: { id: number; plane: ImageEntry["plane"]; copy: boolean } | null = null;
+  private readonly host: ImageHost;
+
+  constructor(host: ImageHost) {
+    this.host = host;
+    this.group.renderOrder = DRAW_ORDER;
+    host.scene.add(this.group);
+    this.render();
+  }
+
+  get pictures(): readonly ImageEntry[] {
+    return this.list;
+  }
+
+  entry(id: number): ImageEntry | undefined {
+    return this.list.find((e) => e.id === id);
+  }
+
+  /** The drawn picture of an image, for picking a point on it (null while it is hidden). */
+  meshOf(id: number): THREE.Mesh | null {
+    return this.meshes.get(id) ?? null;
+  }
+
+  isHidden(id: number): boolean {
+    return this.hidden.has(id);
+  }
+
+  /** Make a hidden picture visible (the two-point scale needs to see it). */
+  show(id: number) {
+    if (!this.hidden.delete(id)) return;
+    this.render();
+    this.draw();
+  }
+
+  /** Highlight the row the Delete key would remove (null for none). */
+  setPicked(id: number | null) {
+    this.picked = id;
+    this.render();
+    this.draw();
+  }
+
+  /** The document's pictures changed (every committed state, so undo and redo come through here too). */
+  setList(list: ImageEntry[]) {
+    if (JSON.stringify(list) === JSON.stringify(this.list)) return;
+    this.list = list;
+    for (const set of [this.hidden, this.seeThrough]) for (const id of [...set]) if (!list.some((e) => e.id === id)) set.delete(id);
+    if (this.picked !== null && !list.some((e) => e.id === this.picked)) this.picked = null;
+    for (const [blob, texture] of [...this.textures]) {
+      if (list.some((e) => e.blob === blob)) continue;
+      if (texture !== "loading") texture.dispose();
+      this.textures.delete(blob);
+    }
+    this.render();
+    this.draw();
+  }
+
+  /** Show a picture at a plane the Move/Rotate form is previewing (null ends it); with `copy` the original stays and a copy shows there. */
+  previewPlane(id: number, plane: { origin: number[]; normal: number[]; xdir: number[] } | null, copy = false) {
+    this.preview = plane ? { id, plane: plane as ImageEntry["plane"], copy } : null;
+    this.draw();
+  }
+
+  private texture(entry: ImageEntry): THREE.Texture | null {
+    const held = this.textures.get(entry.blob);
+    if (held && held !== "loading") return held;
+    if (!held) {
+      this.textures.set(entry.blob, "loading");
+      void this.host.core
+        .request<{ data: string; ext: string }>("image_data", { blob: entry.blob })
+        .then((reply) => loadTexture(reply.data, reply.ext))
+        .then((texture) => {
+          if (!this.list.some((e) => e.blob === entry.blob)) return texture.dispose();
+          this.textures.set(entry.blob, texture);
+          this.draw();
+        })
+        .catch(() => this.textures.delete(entry.blob));
+    }
+    return null;
+  }
+
+  private draw() {
+    for (const child of [...this.group.children]) {
+      this.group.remove(child);
+      const m = child as THREE.Mesh;
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose();
+    }
+    this.meshes.clear();
+    for (const e of this.list) {
+      if (this.hidden.has(e.id)) continue;
+      const moved = this.preview?.id === e.id ? { ...e, plane: this.preview.plane } : null;
+      if (!moved || this.preview?.copy) this.add(e, true);
+      if (moved) this.add(moved, !this.preview?.copy);
+    }
+  }
+
+  private add(e: ImageEntry, main: boolean) {
+    const corners = imageCorners(e);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(corners.flat(), 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(imageUvs(e), 2));
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const map = this.texture(e);
+    const material = new THREE.MeshBasicMaterial({
+      map: map ?? null,
+      color: map ? 0xffffff : PLACEHOLDER_COLOR,
+      transparent: true,
+      opacity: map ? imageOpacity(this.seeThrough.has(e.id)) : 0.25,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = DRAW_ORDER;
+    mesh.frustumCulled = false;
+    mesh.userData.imageId = e.id;
+    this.group.add(mesh);
+    if (main) this.meshes.set(e.id, mesh);
+    if (this.picked === e.id) {
+      const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(corners.map((c) => new THREE.Vector3(...c))), new THREE.LineBasicMaterial({ color: PICKED_COLOR }));
+      outline.renderOrder = DRAW_ORDER + 1;
+      outline.frustumCulled = false;
+      this.group.add(outline);
+    }
+  }
+
+  private toggle(icon: string, title: string, on: boolean, run: () => void): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "bodybtn" + (on ? " on" : "");
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.setAttribute("aria-pressed", String(on));
+    button.append(uiIcon(icon, 15));
+    button.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      run();
+    });
+    return button;
+  }
+
+  private render() {
+    const { list, count } = this.host;
+    count.textContent = String(this.list.length);
+    list.replaceChildren();
+    for (const e of this.list) {
+      const hidden = this.hidden.has(e.id);
+      const through = this.seeThrough.has(e.id);
+      const row = document.createElement("div");
+      row.className = "bodyrow keptrow" + (hidden ? " dim" : "") + (e.locked ? " locked" : "");
+      const eye = this.toggle(hidden ? "eyeOff" : "eye", hidden ? "Show this image" : "Hide this image", false, () => {
+        if (hidden) this.hidden.delete(e.id);
+        else this.hidden.add(e.id);
+        this.render();
+        this.draw();
+      });
+      const xray = this.toggle("xray", through ? "Make this image solid again" : "See-through: draw this image faint so you can see what is behind it", through, () => {
+        if (through) this.seeThrough.delete(e.id);
+        else this.seeThrough.add(e.id);
+        this.render();
+        this.draw();
+      });
+      const lock = this.toggle(e.locked ? "lock" : "unlock", e.locked ? "Unlock this image" : "Lock this image so it cannot be moved, scaled, flipped or deleted", e.locked, () => this.host.setLocked(e.id, !e.locked));
+      const name = document.createElement("span");
+      name.className = "bodyname";
+      name.textContent = e.name;
+      name.title = "Double-click to rename";
+      name.addEventListener("dblclick", () => this.rename(e, name));
+      const del = deleteButton("Delete this image (Undo brings it back)", () => this.host.remove(e.id));
+      row.append(eye, xray, lock, name, del);
+      row.classList.toggle("selected", this.picked === e.id);
+      row.addEventListener("click", (ev) => {
+        if ((ev.target as HTMLElement).closest("button, input")) return;
+        this.host.pick(e.id);
+      });
+      row.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        this.host.pick(e.id);
+        openRowMenuItems(ev.clientX, ev.clientY, [
+          { label: "Scale image", run: () => this.host.scale(e.id), title: "Click two points on the picture and type the real distance between them" },
+          { label: "Sketch on image", run: () => this.host.sketchOn(e.id), title: "Open a sketch on the picture's plane, to trace it" },
+          { label: "Flip horizontally", run: () => this.host.flip(e.id, "u"), title: "Mirror the picture left to right" },
+          { label: "Flip vertically", run: () => this.host.flip(e.id, "v"), title: "Mirror the picture top to bottom" },
+          { label: "Rename", run: () => this.rename(e, name), title: "Rename this image" },
+          { label: "Duplicate", run: () => this.host.duplicate(e.id), title: "Add a copy of this image right after it" },
+          { label: "Delete", run: () => this.host.remove(e.id), title: "Delete this image (Undo brings it back)" },
+        ]);
+      });
+      list.append(row);
+    }
+    if (!this.list.length) {
+      const none = document.createElement("div");
+      none.className = "nobodies";
+      none.textContent = "No images yet";
+      list.append(none);
+    }
+  }
+
+  private rename(e: ImageEntry, label: HTMLElement) {
+    const input = document.createElement("input");
+    input.value = e.name;
+    input.className = "renamefield";
+    let finished = false;
+    const done = (commit: boolean) => {
+      if (finished) return;
+      finished = true;
+      const value = input.value.trim();
+      if (commit && value && value !== e.name) this.host.rename(e.id, value);
+      else this.render();
+    };
+    input.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") done(true);
+      else if (ev.key === "Escape") done(false);
+    });
+    input.addEventListener("blur", () => done(false));
+    label.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+}

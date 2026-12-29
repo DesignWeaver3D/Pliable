@@ -33,6 +33,11 @@ import { IS_MAC } from "./platform.ts";
 import { resolvePick } from "./pulldir.ts";
 import { edgeMiddle } from "./edgepick.ts";
 import { DatumPlanes } from "./datumplanes.ts";
+import { ImagePlanes } from "./imageplanes.ts";
+import { ImageScaleMode } from "./imagescale.ts";
+import { ImageMove } from "./imagemove.ts";
+import { addImage, chooseImage } from "./imageimport.ts";
+import type { ImageEntry } from "./imagemath.ts";
 import type { DatumPlane, MirrorMode } from "./datumcorners.ts";
 import { connectCore } from "./coreconnect.ts";
 import { installHoleCentreMove } from "./holecentremove.ts";
@@ -230,12 +235,12 @@ function refinedHas(id: string): boolean {
 
 /** Tools usable with the current selection: counts checked here, the core's extra checks once it replies. */
 function usableTools(): ToolInfo[] {
-  return listedTools().filter((t) => (acceptsSelection(t, expand(t, app.currentSels)) || acceptsWithRail(t, expand(t, app.currentSels), app.chosenSketch) || (t.id === "move_body" && movableSketch() !== null)) && (app.refined === null || refinedHas(t.id)));
+  return listedTools().filter((t) => (acceptsSelection(t, expand(t, app.currentSels)) || acceptsWithRail(t, expand(t, app.currentSels), app.chosenSketch) || (t.id === "move_body" && movableObject())) && (app.refined === null || refinedHas(t.id)));
 }
 
 /** Whether the selection has what the tool takes (the counts, the chosen rail or a movable sketch), whatever the core adds. */
 function fitsSelection(t: ToolInfo): boolean {
-  return acceptsSelection(t, expand(t, app.currentSels)) || acceptsWithRail(t, expand(t, app.currentSels), app.chosenSketch) || (t.id === "move_body" && movableSketch() !== null);
+  return acceptsSelection(t, expand(t, app.currentSels)) || acceptsWithRail(t, expand(t, app.currentSels), app.chosenSketch) || (t.id === "move_body" && movableObject());
 }
 
 /** A tool chosen in the drawer: with a fitting selection it starts as usual; otherwise it waits and says what to select. */
@@ -272,6 +277,14 @@ function movableSketch(): number | null {
   if (pending && app.committed === pending.mesh && app.currentSels.length > 0 && app.currentSels.every((s) => s.kind === "face" && pending.faces.includes(s.id))) return pending.sketchId;
   if (app.chosenSketch !== null && app.currentSels.length === 0) return app.chosenSketch; // chosen with Shift+click on its curve, nothing else selected
   return null;
+}
+/** The image row last clicked: Move/Rotate moves its picture (see imagemove.ts). */
+function movableImage(): number | null {
+  return app.pickedRow?.list === "image" ? app.pickedRow.id : null;
+}
+/** Whether Move/Rotate has a sketch or an image to move. */
+function movableObject(): boolean {
+  return movableSketch() !== null || movableImage() !== null;
 }
 /** The kept sketch chosen with Shift or Ctrl+click on its curve in the view; kept beside the face and edge selection. */
 function setChosenSketch(id: number | null) {
@@ -544,6 +557,11 @@ function armTool(tool: ToolInfo, surface: Surface) {
     if (member) toolPanel.openForm(member, {}, surface);
     return;
   }
+  const movableImg = tool.id === "move_body" ? movableImage() : null;
+  if (movableImg !== null) {
+    imageMove.open(tool, movableImg, surface);
+    return;
+  }
   const movable = tool.id === "move_body" ? movableSketch() : null;
   if (movable !== null) {
     void openSketchMove(tool, movable, surface);
@@ -643,6 +661,7 @@ const { setSelection, selectionPayload, mappedSelection, showReadout } = createS
 /** Tells the list of kept sketches what the document holds; set once that list exists. */
 let onSketches: (list: { id: number; name: string; rev: number }[]) => void = () => { };
 let onDatums: (list: DatumPlane[], mirror: MirrorMode | null) => void = () => { };
+let onImages: (list: ImageEntry[]) => void = () => { };
 
 const { show, syncHistoryButtons, setCommitted } = createModelView({
   viewport, core, status, dimensionOverlay, undoButton, redoButton, dev: DEV,
@@ -652,6 +671,7 @@ const { show, syncHistoryButtons, setCommitted } = createModelView({
   get loadedSample() { return loadedSample; },
   onSketches: (list) => onSketches(list),
   onDatums: (list, mirror) => onDatums(list, mirror),
+  onImages: (list) => onImages(list),
   setChosenSketch, setSelection,
   onHistoryChange: () => syncTitle(),
 });
@@ -1006,6 +1026,12 @@ function commands(): Command[] {
     { label: "Mirror mode on: the selected face", scope: "file", keywords: ["symmetry", "symmetric", "mirror"], enabled: app.currentSels.length === 1 && app.currentSels[0].kind === "face", run: () => keptRequest("mirror_set", { face: app.currentSels[0].id, name: "Selected face" }) },
     ...datumPlanes.planes.map((d) => ({ label: `Mirror mode on: datum plane ${d.name}`, scope: "file" as const, keywords: ["symmetry", "symmetric", "mirror"], enabled: true, run: () => keptRequest("mirror_set", { datum_id: d.id }) })),
     { label: "Mirror mode off", scope: "file", keywords: ["symmetry", "symmetric", "mirror"], enabled: true, run: () => keptRequest("mirror_clear", {}) },
+    { label: "Import image (on the selected face, or the XY plane)", scope: "file", keywords: ["picture", "photo", "png", "jpg", "jpeg", "trace", "reference", "background", "drawing"], enabled: true, run: () => importImageHere() },
+    ...(["XY", "XZ", "YZ"] as const).map((plane) => ({ label: `Import image: ${plane} origin plane`, scope: "file" as const, keywords: ["picture", "photo", "png", "jpg", "trace", "reference", "drawing"], enabled: true, run: () => void importImage({ plane }) })),
+    { label: "Scale image (two points and a real distance)", scope: "file", keywords: ["picture", "resize", "measure", "calibrate", "trace"], enabled: app.pickedRow?.list === "image", run: () => imageScale.start(app.pickedRow!.id) },
+    { label: "Flip image horizontally", scope: "file", keywords: ["picture", "mirror"], enabled: app.pickedRow?.list === "image", run: () => keptRequest("image_flip", { image_id: app.pickedRow!.id, axis: "u" }) },
+    { label: "Flip image vertically", scope: "file", keywords: ["picture", "mirror"], enabled: app.pickedRow?.list === "image", run: () => keptRequest("image_flip", { image_id: app.pickedRow!.id, axis: "v" }) },
+    { label: "Sketch on image (trace it)", scope: "file", keywords: ["picture", "trace"], enabled: app.pickedRow?.list === "image", run: () => startSketchOnImage(app.pickedRow!.id) },
     { label: "Add datum plane on the selected face", scope: "file", keywords: ["helper plane", "construction", "mirror"], enabled: app.currentSels.length === 1 && app.currentSels[0].kind === "face", run: () => addDatum({ face: app.currentSels[0].id }) },
     { label: "Add datum plane midway between two selected faces", scope: "file", keywords: ["helper plane", "construction", "mirror", "middle"], enabled: app.currentSels.length === 2 && app.currentSels.every((s) => s.kind === "face"), run: () => addDatum({ midplane: app.currentSels.map((s) => s.id) }) },
     { label: "Export STEP file", scope: "file", enabled: true, run: () => exportAs("export_step", "step") },
@@ -1120,6 +1146,7 @@ function pickRow(row: RowRef | null) {
   app.pickedRow = row;
   keptSketches.setPicked(row?.list === "sketch" ? row.id : null);
   datumPlanes.setPicked(row?.list === "datum" ? row.id : null);
+  imagePlanes.setPicked(row?.list === "image" ? row.id : null);
   if (row && app.currentSels.length) {
     viewport.selectItems([]);
     setSelection([]);
@@ -1140,7 +1167,7 @@ window.addEventListener("keydown", (e) => {
   } else {
     const id = action.row.id;
     pickRow(null);
-    void (action.row.list === "sketch" ? keptRequest("sketch_delete", { sketch_id: id }) : keptRequest("datum_delete", { datum_id: id }));
+    void (action.row.list === "sketch" ? keptRequest("sketch_delete", { sketch_id: id }) : action.row.list === "image" ? keptRequest("image_delete", { image_id: id }) : keptRequest("datum_delete", { datum_id: id }));
   }
 });
 function showError(e: unknown) {
@@ -1162,6 +1189,72 @@ $("surfacehead").addEventListener("click", () => {
 /** Add a datum plane from a request the core understands as a sketch plane (or a midplane of two faces). */
 function addDatum(args: Record<string, unknown>) {
   keptRequest("datum_add", args);
+}
+// Images placed on a plane (imageplanes.ts): their list and drawing, the two-point Scale image, and Move/Rotate for a picture (imagemove.ts).
+const imagePlanes = new ImagePlanes({
+  core,
+  scene: viewport.scene,
+  list: $("imagelist"),
+  count: $("imagecount"),
+  pick: (id) => pickRow({ list: "image", id }),
+  remove: (id) => keptRequest("image_delete", { image_id: id }),
+  rename: (id, name) => keptRequest("image_rename", { image_id: id, name }),
+  duplicate: (id) => keptRequest("image_duplicate", { image_id: id }),
+  setLocked: (id, locked) => keptRequest("image_lock", { image_id: id, locked }),
+  flip: (id, axis) => keptRequest("image_flip", { image_id: id, axis }),
+  scale: (id) => imageScale.start(id),
+  sketchOn: (id) => startSketchOnImage(id),
+});
+onImages = (list) => imagePlanes.setList(list);
+const imageScale = new ImageScaleMode({ viewport, planes: imagePlanes, core, status, committed: (mesh) => setCommitted(mesh, false, app.currentSels) });
+const imageMove = new ImageMove({
+  core,
+  planes: imagePlanes,
+  status,
+  openForm: (tool, surface) => toolPanel.openForm(tool, {}, surface),
+  nextPreview: () => ++formPreviewSeq,
+  stillCurrent: (seq) => toolPanel.isOpen && seq === formPreviewSeq,
+  showHandles: (handles) => viewport.manipulator.setHandles(moveHandlesAt(handles, toolPanel.basePosition())),
+  committed: (mesh) => setCommitted(mesh, false),
+  pickCopy: (id) => pickRow({ list: "image", id }),
+  record: (tool, event) => usage.record(tool, event),
+});
+$("importimage").addEventListener("click", () => importImageHere());
+$("imagehead").addEventListener("click", () => {
+  const head = $("imagehead");
+  head.setAttribute("aria-expanded", String(head.getAttribute("aria-expanded") !== "true"));
+});
+/** Pick a picture file and place it on a plane (`{plane, offset}` or `{face}`, as for a datum plane); it starts 100 mm wide until Scale image sets its size. */
+async function importImage(placement: Record<string, unknown>) {
+  const file = await chooseImage($("imagefile") as HTMLInputElement);
+  if (!file) return;
+  status.classList.remove("error");
+  status.textContent = `Importing ${file.name}...`;
+  try {
+    const mesh = await addImage(core, file, placement);
+    setCommitted(mesh, false, app.currentSels);
+    const id = (mesh.header as { imageId?: number }).imageId;
+    if (id !== undefined) pickRow({ list: "image", id });
+    status.textContent = "Image added 100 mm wide: right-click its row and choose Scale image to set its real size";
+  } catch (e) {
+    showError(e);
+  }
+}
+/** Import onto the selected face when exactly one face is selected, otherwise onto the XY plane. */
+function importImageHere() {
+  const face = app.currentSels.length === 1 && app.currentSels[0].kind === "face" ? app.currentSels[0].id : null;
+  void importImage(face === null ? { plane: "XY" } : { face });
+}
+/** Open a sketch on a picture's plane so it can be traced. */
+function startSketchOnImage(id: number) {
+  const entry = imagePlanes.entry(id);
+  if (!entry) return;
+  if (sketch.active) {
+    status.textContent = "Finish or discard the open sketch first";
+    status.classList.add("error");
+    return;
+  }
+  sketch.start(entry.plane);
 }
 viewport.profileTargets = () => (sketch.active ? [] : keptSketches.fillTargets());
 viewport.onProfileClick = (id, region, additive) => void pickProfile(id, region, additive);
@@ -1286,6 +1379,7 @@ function slideNow() {
 }
 
 async function runPreview(tool: ToolInfo, values: Record<string, ParamValue>, editBody?: number) {
+  if (imageMove.id !== null) return imageMove.preview(values);
   if (sketchMove !== null) return runSketchMovePreview(values);
   const seq = ++formPreviewSeq;
   const t0 = performance.now();
@@ -1360,14 +1454,14 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
   },
   tools: () => listedTools(),
   gizmoCenter: () => viewport.manipulator.items.find((i) => i.info.param === "dx")?.info.anchor ?? null,
-  applyToAvailable: () => applyToVisible(app.currentSels, movableSketch() !== null, bodyList.order.length),
-  scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && movableSketch() === null,
+  applyToAvailable: () => applyToVisible(app.currentSels, movableObject(), bodyList.order.length),
+  scaleAvailable: () => !app.currentSels.some((s) => s.kind === "edge") && !movableObject(),
   cardHeader: (tool) => holeEditor.header(tool),
   cardForm: (tool, values, changed) => holeEditor.form(tool, values, changed),
   startOwn: (tool) => (tool.id === HOLE_EDITOR_ID || tool.id === BOSS_EDITOR_ID || modeGroupOf(tool.id)?.id === tool.id ? (armTool(tool, "drawer"), true) : false),
   modeHeader: (tool) => modeHeader(tool, tools, chooseMode),
   waitFor: (tool) => waitWithPanel(tool),
-  usable: (tool) => (acceptsSelection(tool, expand(tool, app.currentSels)) || acceptsWithRail(tool, expand(tool, app.currentSels), app.chosenSketch) || (tool.id === "move_body" && movableSketch() !== null)) && (app.refined === null || refinedHas(tool.id)),
+  usable: (tool) => (acceptsSelection(tool, expand(tool, app.currentSels)) || acceptsWithRail(tool, expand(tool, app.currentSels), app.chosenSketch) || (tool.id === "move_body" && movableObject())) && (app.refined === null || refinedHas(tool.id)),
   preview(tool, values, editBody) {
     // One preview in flight at a time, the newest request waiting behind it (latest wins): the core answers in order, so
     // sending every pointer move would show nothing until the pointer rests while the replies queue up.
@@ -1376,6 +1470,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     return Promise.resolve();
   },
   async commit(tool, values, editBody) {
+    if (imageMove.id !== null) return imageMove.commit(tool, values);
     if (sketchMove !== null) {
       const id = sketchMove;
       sketchMove = null;
@@ -1542,6 +1637,7 @@ const toolPanel = new ToolPanel($("toollist"), $("toolform"), {
     await settleOpenArray();
   },
   cancel() {
+    imageMove.cancel();
     if (sketchMove !== null) {
       keptSketches.previewPlane(sketchMove, null);
       sketchMove = null;
