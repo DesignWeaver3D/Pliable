@@ -190,6 +190,7 @@ export class ImageScaleMode {
   private drawMarks() {
     this.clearMarks();
     const group = new THREE.Group();
+    group.renderOrder = 20; // a group is ordered ahead of its members: this one must come after the picture's group
     const dots = new THREE.Points(new THREE.BufferGeometry().setFromPoints(this.markPoints), new THREE.PointsMaterial({ color: MARK_COLOR, size: 9, sizeAttenuation: false, depthTest: false, depthWrite: false, transparent: true }));
     dots.renderOrder = 20;
     dots.frustumCulled = false;

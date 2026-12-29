@@ -315,3 +315,22 @@ def test_attachment_is_saved_with_the_project(tmp_path):
     other = Session()
     header(other.handle({"type": "open_project", "data": saved["data"]}))
     assert other.document.sketch_list()[0]["attached_image"] == 1
+
+
+def test_moving_an_attached_sketch_moves_its_picture_and_the_other_sketches_on_it():
+    session = block_session()
+    add(session)
+    first = keep_attached(session)
+    second = keep_attached(session)
+    header(session.handle({"type": "sketch_move", "sketch_id": first, "params": {"dx": 10, "dy": 5}, "commit": True}))
+    assert session.document.image_list()[0]["plane"]["origin"] == pytest.approx([10, 5, 0])
+    assert plane_of(session, second)["origin"] == pytest.approx([10, 5, 0])
+    assert plane_of(session, first)["origin"] == pytest.approx([10, 5, 0])
+    header(session.handle({"type": "undo"}))  # one undo step for all of it
+    assert session.document.image_list()[0]["plane"]["origin"] == pytest.approx([0, 0, 0])
+    header(session.handle({"type": "sketch_detach", "sketch_id": first}))
+    header(session.handle({"type": "sketch_move", "sketch_id": first, "params": {"dx": 4}, "commit": True}))
+    assert session.document.image_list()[0]["plane"]["origin"] == pytest.approx([0, 0, 0])  # let go: moves alone
+    edit(session, "image_lock", locked=True)
+    with pytest.raises(RequestError):
+        session.handle({"type": "sketch_move", "sketch_id": second, "params": {"dx": 1}, "commit": True})

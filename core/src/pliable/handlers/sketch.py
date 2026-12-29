@@ -3,7 +3,7 @@
 import copy
 import time
 
-from .. import diagnostics, sketch, sketchmove, unwrap
+from .. import diagnostics, imageattach, sketch, sketchmove, unwrap
 from ..mirrormode import mirror_result
 from ..tools import Selection
 from .common import _ms, RequestError
@@ -281,9 +281,22 @@ class SketchHandlers:
             target = document.set_sketches(entries)
             self._autosave()
             return self._mesh_reply(target, {}, preview=False, sketchId=new_id)
+        image_id = entry.get("attached_image")
+        picture = next((i for i in document.image_list() if i["id"] == image_id), None) if image_id is not None else None
+        if picture is not None and picture["locked"]:
+            raise RequestError("The sketch is attached to a locked image: unlock the image or detach the sketch first")
+        old_plane = entry["sketch"]["plane"]
+        if picture is not None:  # an attached sketch and its picture are one piece: the picture and the other sketches on it go along
+            entries = imageattach.follow(entries, image_id, old_plane, plane)
+            entry = next(e for e in entries if e["id"] == sketch_id)
+            pictures = document.image_list()
+            pictures[pictures.index(picture)] = {**picture, "plane": imageattach.carried_plane(picture["plane"], old_plane, plane)}
         entry["sketch"] = {**entry["sketch"], "plane": plane}
-        entry["rev"] += 1
-        target = document.set_sketches(entries)
+        if picture is not None:
+            target = document.set_images(pictures, entries)
+        else:
+            entry["rev"] += 1
+            target = document.set_sketches(entries)
         self._autosave()
         return self._mesh_reply(target, {}, preview=False)
 

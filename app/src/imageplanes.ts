@@ -25,7 +25,7 @@ export interface ImageHost {
 
 const PICKED_COLOR = 0xff8a1f;
 const PLACEHOLDER_COLOR = 0x8890a0;
-const DRAW_ORDER = 1; // below the datum planes (3), the sketches' curves (4) and their tinted regions
+const DRAW_ORDER = -1; // before everything else see-through: a group is ordered ahead of its members, and the sketch being drawn sits in a group of order 0
 
 export class ImagePlanes {
   private list: ImageEntry[] = [];
@@ -173,9 +173,9 @@ export class ImagePlanes {
       opacity: map ? imageOpacity(e) : 0.25,
       side: THREE.DoubleSide,
       depthWrite: false,
-      polygonOffset: true, // sits just behind anything drawn on its own plane (a sketch traced on it), so those lines show
-      polygonOffsetFactor: 2,
-      polygonOffsetUnits: 2,
+      polygonOffset: true, // a hair toward the camera so the face it was placed on (the same plane) does not show through; sketch lines ignore depth and are drawn after it
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       toneMapped: false,
     });
     const mesh = new THREE.Mesh(geometry, material);

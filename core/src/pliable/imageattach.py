@@ -65,6 +65,12 @@ def follow(entries: list[dict], image_id: int, old_plane: dict, new_plane: dict,
     return result
 
 
+def carried_plane(plane: dict, old_plane: dict, new_plane: dict) -> dict:
+    """A plane carried along with a frame that went from `old_plane` to `new_plane` (a picture moving with a sketch traced on it)."""
+    point, direction = _mapper(old_plane, new_plane, 1.0)
+    return {**plane, "origin": list(point(plane["origin"])), "normal": list(direction(plane["normal"])), "xdir": list(direction(plane["xdir"]))}
+
+
 def detached(entries: list[dict], image_id: int | None = None, sketch_id: int | None = None) -> list[dict]:
     """The entries with the attachment removed: from one sketch, or from every sketch attached to a picture."""
     out = []
