@@ -4,8 +4,9 @@ import { orbitStep, WORLD_Z } from "./orbitmath.ts";
 
 /** The view's controls: pan and zoom as in OrbitControls, but orbiting is free all the way around (no stop at the poles; see orbitmath.ts). The right-drag and the damping feel are unchanged: OrbitControls collects the drag as angles, this class applies them. */
 export class FreeOrbitControls extends OrbitControls {
-  private pendingTheta = 0;
-  private pendingPhi = 0;
+  // No initializers: OrbitControls calls update() inside its own constructor, before a subclass's fields are set, so these start undefined and update() reads them as 0.
+  private pendingTheta!: number;
+  private pendingPhi!: number;
 
   /** Make `up` the camera's up direction (the standard views and "look from" call it with the world Z axis, so an upside-down view becomes upright). */
   setUp(up: THREE.Vector3) {
@@ -26,8 +27,8 @@ export class FreeOrbitControls extends OrbitControls {
 
   override update(deltaTime: number | null = null): boolean {
     const delta = (this as unknown as { _sphericalDelta: THREE.Spherical })._sphericalDelta;
-    this.pendingTheta += delta.theta;
-    this.pendingPhi += delta.phi;
+    this.pendingTheta = (this.pendingTheta ?? 0) + delta.theta;
+    this.pendingPhi = (this.pendingPhi ?? 0) + delta.phi;
     delta.theta = 0;
     delta.phi = 0;
     const share = this.enableDamping ? this.dampingFactor : 1;
