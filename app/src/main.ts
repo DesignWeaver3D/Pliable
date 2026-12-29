@@ -660,7 +660,7 @@ const { setSelection, selectionPayload, mappedSelection, showReadout } = createS
 });
 
 /** Tells the list of kept sketches what the document holds; set once that list exists. */
-let onSketches: (list: { id: number; name: string; rev: number }[]) => void = () => { };
+let onSketches: (list: { id: number; name: string; rev: number; attached_image?: number }[]) => void = () => { };
 let onDatums: (list: DatumPlane[], mirror: MirrorMode | null) => void = () => { };
 let onImages: (list: ImageEntry[]) => void = () => { };
 
@@ -1110,6 +1110,8 @@ function keptRequest(kind: string, args: Record<string, unknown>) {
 }
 const keptSketches = new KeptSketches({
   core,
+  detach: (id) => keptRequest("sketch_detach", { sketch_id: id }),
+  imageName: (id) => imagePlanes.entry(id)?.name,
   scene: viewport.scene,
   list: $("keptsketches"),
   count: $("keptsketchcount"),
@@ -1271,6 +1273,7 @@ function startSketchOnImage(id: number) {
   }
   pickRow(null); // the sketch panel replaces the Image card while sketching
   sketch.start(entry.plane);
+  sketch.attachImage = id; // the kept sketch stays attached to the picture (it follows it; right-click the sketch's row to detach)
 }
 viewport.profileTargets = () => (sketch.active ? [] : keptSketches.fillTargets());
 viewport.onProfileClick = (id, region, additive) => void pickProfile(id, region, additive);

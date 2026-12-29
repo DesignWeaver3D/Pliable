@@ -239,6 +239,8 @@ class Session(SketchHandlers, DatumHandlers, ImageHandlers, ToolHandlers, Sessio
             return self._image_move(request)
         if kind in ("image_rename", "image_delete", "image_duplicate", "image_lock", "image_flip", "image_scale", "image_place", "image_shift", "image_opacity"):
             return self._image_edit(request, kind)
+        if kind == "sketch_detach":
+            return self._sketch_detach(request)
         if kind == "dimension_edit":
             return self._dimension_edit(request)
         if kind in ("tool_preview", "tool_commit"):

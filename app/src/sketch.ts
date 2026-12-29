@@ -243,6 +243,7 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
   exit() {
     if (!this.active) return;
     this.active = false;
+    this.attachImage = null;
     this.valueField?.remove();
     this.profileSeq++;
     setProfiles(this, []);
@@ -270,6 +271,9 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
 
   /** Leave the sketch keeping its closed regions as faces of the model; with no closed outline just leave. */
   /** Leave the sketch, keeping it in the document as a separate object. Its closed regions show as view-only profile faces; nothing is added to the model. */
+  /** The picture a new sketch is traced on: when the sketch is kept it stays attached to it (see the core's imageattach.py). */
+  attachImage: number | null = null;
+
   async finish() {
     if (!this.active) return;
     const drawn = this.s.entities.some((e) => !e.reference);
@@ -277,7 +281,7 @@ export class SketchMode implements Dr.DrawContext, B.BuilderContext, Sn.SnapCont
     try {
       const mesh = await this.core.request<MeshData>("sketch_keep", {
         sketch: { ...this.s, ...(this.unwrapFace ? { unwrap: this.unwrapFace } : {}) },
-        ...(this.kept ? { sketch_id: this.kept.id } : {}),
+        ...(this.kept ? { sketch_id: this.kept.id } : this.attachImage !== null ? { attach_image: this.attachImage } : {}),
         regions: false,
       });
       this.exit();

@@ -9,7 +9,7 @@ from pliable.server import RequestError, Session
 
 from test_autosave import die
 from test_datums import block_session, z_faces
-from test_sketch_store import header
+from test_sketch_store import header, make
 
 # a 2 x 1 pixel PNG (the header and data are valid; only the first bytes and the size the page read matter to the core)
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP8z8Dwn4EBAAkGAQFtQ+JQAAAAAElFTkSuQmCC")
@@ -254,3 +254,64 @@ def test_scaled_helper_keeps_the_first_point_fixed():
     # the first point in plane coordinates from the new center must be (-20, 10) * factor away from it
     assert (-20 - ox, 10 - oy) == pytest.approx((-40, 20))
     assert math.isclose(result["width"], 200)
+
+
+def keep_attached(session, image_id=1):
+    reply = session.handle({"type": "sketch_keep", "sketch": make(session, w=10), "attach_image": image_id})
+    return header(reply)["sketchId"]
+
+
+def plane_of(session, sketch_id):
+    return next(e for e in session.document.sketches if e["id"] == sketch_id)["sketch"]["plane"]
+
+
+def test_a_sketch_kept_with_attach_image_follows_the_picture_and_can_let_go():
+    session = block_session()
+    add(session)
+    sid = keep_attached(session)
+    assert header(session.handle({"type": "sketch_keep", "sketch": make(session)}))["sketches"][-1].get("attached_image") is None
+    assert [s.get("attached_image") for s in session.document.sketch_list()][0] == 1
+    header(session.handle({"type": "image_move", "image_id": 1, "params": {"dx": 10, "dy": 5}, "commit": True}))
+    assert plane_of(session, sid)["origin"] == pytest.approx([10, 5, 0])
+    edit(session, "image_shift", distance=3)
+    assert plane_of(session, sid)["origin"] == pytest.approx([10, 5, 3])
+    edit(session, "image_place", plane="XZ")  # onto another plane: the sketch is stood up with it
+    assert plane_of(session, sid)["normal"] == pytest.approx([0, -1, 0])
+    assert plane_of(session, sid)["origin"] == pytest.approx([0, 0, 0])
+    assert header(session.handle({"type": "undo"}))["sketches"][0]["attached_image"] == 1  # one undo step for both
+    assert plane_of(session, sid)["origin"] == pytest.approx([10, 5, 3])
+    header(session.handle({"type": "sketch_detach", "sketch_id": sid}))
+    assert "attached_image" not in session.document.sketches[0]
+    edit(session, "image_shift", distance=1)
+    assert plane_of(session, sid)["origin"] == pytest.approx([10, 5, 3])  # no longer follows
+    with pytest.raises(RequestError):
+        session.handle({"type": "sketch_detach", "sketch_id": sid})
+
+
+def test_scaling_a_picture_scales_the_attached_sketch_with_it():
+    session = block_session()
+    add(session)  # 100 x 50 centered on the origin
+    sid = keep_attached(session)
+    before = next(e for e in session.document.sketches if e["id"] == sid)["sketch"]
+    edit(session, "image_scale", first=[0, 0], second=[10, 0], distance=30)  # factor 3 about the center
+    after = next(e for e in session.document.sketches if e["id"] == sid)["sketch"]
+    assert [(p["u"], p["v"]) for p in after["points"]] == pytest.approx([(3 * p["u"], 3 * p["v"]) for p in before["points"]])
+
+
+def test_deleting_a_picture_lets_its_sketches_go_and_an_unknown_image_is_ignored():
+    session = block_session()
+    add(session)
+    keep_attached(session)
+    edit(session, "image_delete")
+    assert "attached_image" not in session.document.sketches[0]
+    assert "attached_image" not in session.document.sketches[0] and keep_attached(session, 99) and "attached_image" not in session.document.sketches[-1]
+
+
+def test_attachment_is_saved_with_the_project(tmp_path):
+    session = block_session(tmp_path)
+    add(session)
+    keep_attached(session)
+    saved = session.handle({"type": "save_project"})
+    other = Session()
+    header(other.handle({"type": "open_project", "data": saved["data"]}))
+    assert other.document.sketch_list()[0]["attached_image"] == 1

@@ -5,7 +5,7 @@ import binascii
 import copy
 import math
 
-from .. import images, sketchmove
+from .. import imageattach, images, sketchmove
 from ..sketch.planes import plane_normal_to
 from .common import RequestError
 
@@ -59,9 +59,12 @@ class ImageHandlers:
         entries = document.image_list()
         entry = self._image_entry(entries, request, editing=kind not in ("image_rename", "image_lock", "image_opacity"))
         extra = {}
+        old_plane, old_width = entry["plane"], entry["width"]
+        sketches = None  # the kept sketches, when some of them are attached to this picture and go with it
         try:
             if kind == "image_delete":
                 entries.remove(entry)
+                sketches = imageattach.detached(document.sketches, image_id=entry["id"])
             elif kind == "image_rename":
                 name = str(request.get("name", "")).strip()
                 if not name:
@@ -102,13 +105,38 @@ class ImageHandlers:
                 twin["name"] = f"{entry['name']} copy"[:80]
                 entries.insert(entries.index(entry) + 1, twin)
                 extra["imageId"] = twin["id"]
+            if kind in ("image_place", "image_shift", "image_scale"):
+                moved = next(e for e in entries if e["id"] == entry["id"])
+                sketches = self._carried_sketches(document, moved, old_plane, old_width)
         except images.ImageError as e:
             raise RequestError(str(e)) from e
         except (KeyError, IndexError, ValueError, TypeError) as e:
             raise RequestError(f"Malformed image request: {e!r}") from e
-        target = document.set_images(entries)
+        target = document.set_images(entries, sketches)
         self._autosave()
         return self._mesh_reply(target, {}, preview=False, **extra)
+
+    @staticmethod
+    def _carried_sketches(document, moved: dict, old_plane: dict, old_width: float) -> list[dict] | None:
+        """The kept sketches with those attached to the picture carried to where it is now (None when none are attached)."""
+        sketches = document.sketches
+        if not any(s.get("attached_image") == moved["id"] for s in sketches):
+            return None
+        return imageattach.follow(sketches, moved["id"], old_plane, moved["plane"], moved["width"] / old_width)
+
+    def _sketch_detach(self, request: dict) -> bytes:
+        """Let a sketch go from the picture it is attached to: it stays where it is and no longer follows the picture."""
+        document = self._require_document()
+        try:
+            sketch_id = int(request["sketch_id"])
+        except (KeyError, ValueError, TypeError) as e:
+            raise RequestError("Malformed sketch request") from e
+        sketches = document.sketches
+        if not any(s["id"] == sketch_id and "attached_image" in s for s in sketches):
+            raise RequestError("That sketch is not attached to an image")
+        target = document.set_sketches(imageattach.detached(sketches, sketch_id=sketch_id))
+        self._autosave()
+        return self._mesh_reply(target, {}, preview=False)
 
     def _image_move(self, request: dict):
         """Turn and shift a picture as a whole (its plane moves), the way a kept sketch moves (see _sketch_move). Without
@@ -125,12 +153,15 @@ class ImageHandlers:
         if not request.get("commit"):
             return {"image_id": entry["id"], "plane": plane, "handles": sketchmove.handles_for(content, values)}
         extra = {}
+        sketches = None
         if values.get("copy", 0.0) >= 0.5:  # Apply to Copy: the original stays and a duplicate takes the move
             twin = {**copy.deepcopy(entry), "id": document.new_image_id(), "name": f"{entry['name']} copy"[:80], "plane": plane}
             entries.insert(entries.index(entry) + 1, twin)
             extra["imageId"] = twin["id"]
         else:
+            old_plane, old_width = entry["plane"], entry["width"]
             entry["plane"] = plane
-        target = document.set_images(entries)
+            sketches = self._carried_sketches(document, entry, old_plane, old_width)
+        target = document.set_images(entries, sketches)
         self._autosave()
         return self._mesh_reply(target, {}, preview=False, **extra)

@@ -11,6 +11,8 @@ export interface KeptInfo {
   id: number;
   name: string;
   rev: number;
+  /** The picture this sketch is attached to (it moves and scales with it), when it is. */
+  attached_image?: number;
 }
 
 export interface KeptHost {
@@ -24,6 +26,10 @@ export interface KeptHost {
   rename(id: number, name: string): void;
   /** Add a copy of the sketch after it. */
   duplicate(id: number): void;
+  /** Let the sketch go from the picture it is attached to. */
+  detach?(id: number): void;
+  /** The name of a picture, for the tip on an attached sketch. */
+  imageName?(id: number): string | undefined;
   /** A row was clicked: the Delete key then removes it (see listdelete.ts). */
   pick?(id: number): void;
 }
@@ -196,7 +202,7 @@ export class KeptSketches {
       row.append(eye, name, edit, del);
       row.classList.toggle("selected", this.picked === k.id);
       row.classList.toggle("hovered", this.hovered === k.id);
-      row.title = "Double-click to edit this sketch";
+      row.title = k.attached_image === undefined ? "Double-click to edit this sketch" : `Double-click to edit this sketch. It is attached to ${this.host.imageName?.(k.attached_image) ?? "an image"} and moves with it (right-click to detach).`;
       row.addEventListener("pointerenter", () => this.setHovered(k.id));
       row.addEventListener("click", (e) => {
         if ((e.target as HTMLElement).closest("button, input")) return;
@@ -212,6 +218,7 @@ export class KeptSketches {
         openRowMenuItems(e.clientX, e.clientY, [
           { label: "Rename", run: () => this.rename(k, row.querySelector<HTMLElement>(".bodyname")!), title: "Rename this sketch" },
           { label: "Duplicate", run: () => this.host.duplicate(k.id), title: "Add a copy of this sketch to the list (Undo removes it)" },
+          ...(k.attached_image !== undefined && this.host.detach ? [{ label: "Detach from image", run: () => this.host.detach!(k.id), title: "Stop this sketch following its image: it stays where it is" }] : []),
           { label: "Delete", run: () => this.host.remove(k.id), title: "Delete this sketch (Undo brings it back)" },
         ]);
       });

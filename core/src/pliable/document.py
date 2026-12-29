@@ -109,7 +109,7 @@ class Document:
         return copy.deepcopy(self._sketches[self._index])
 
     def sketch_list(self) -> list[dict]:
-        return [{"id": e["id"], "name": e["name"], "rev": e["rev"]} for e in self._sketches[self._index]]
+        return [{"id": e["id"], "name": e["name"], "rev": e["rev"], **({"attached_image": e["attached_image"]} if "attached_image" in e else {})} for e in self._sketches[self._index]]
 
     @property
     def datum_next(self) -> int:
@@ -146,9 +146,9 @@ class Document:
         self._image_next += 1
         return n
 
-    def set_images(self, images: list[dict]) -> Topology:
-        """Record a new state with the same shape, bodies and sketches and a changed picture list."""
-        return self._push(self.current.shape, self.current.bodies, None, None, None, False, images)
+    def set_images(self, images: list[dict], sketches: list[dict] | None = None) -> Topology:
+        """Record a new state with the same shape and bodies and a changed picture list (and the sketch list too when sketches attached to a picture went along)."""
+        return self._push(self.current.shape, self.current.bodies, sketches, None, None, False, images)
 
     def set_datums(self, datums: list[dict]) -> Topology:
         """Record a new state with the same shape, bodies and sketches and a changed datum plane list."""

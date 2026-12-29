@@ -182,7 +182,11 @@ class SketchHandlers:
         if request.get("sketch_id") is None:
             sketch_id = document.new_sketch_id()
             name = str(request["name"]) if request.get("name") else f"Sketch {sketch_id}"
-            entries.append({"id": sketch_id, "name": name, "rev": 1, "sketch": copy.deepcopy(content)})
+            entry = {"id": sketch_id, "name": name, "rev": 1, "sketch": copy.deepcopy(content)}
+            attach = request.get("attach_image")  # a sketch started on a picture stays attached to it (see imageattach.py)
+            if isinstance(attach, int) and any(e["id"] == attach for e in document.image_list()):
+                entry["attached_image"] = attach
+            entries.append(entry)
         else:
             sketch_id = self._sketch_id(request)
             entry = next((e for e in entries if e["id"] == sketch_id), None)
