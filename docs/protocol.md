@@ -51,6 +51,12 @@ Replies to `tool_preview`/`tool_commit` also carry `preview` (bool) and `selecti
 | `edge_selection` | `mode`: `face_edges` or `face_loops` with `face`; `shared_loop` with `first` and `second` edge ids | `{edges}` (all edges of the face; the loop of a face both edges border) or `{loops}` (one id list per boundary loop, outer first) |
 | `available_tools` | `selection` | `{tools: [id]}` tools usable with that selection |
 | `hole_selection` | `selection` | `{kind, wall?}` what the Hole Editor card makes of it: `new` (one flat face), `hole`, `holes`, `boss` or `none`; `wall` is a whole round wall of a single hole or null, `pick` how the one picked face sits in it (`wall`, `cylinder` or `other`); `count` the number of holes for `holes` |
+| `image_add` | `data` (base64 of a PNG, JPEG, WebP, GIF or BMP file, at most 15 MB), `px` ([width, height] in pixels as the page read them), optional `name`, and the plane as for `datum_add` (`plane` with `offset`, or `face`) | a mesh reply with `imageId`; a picture 100 model units wide, centered on the plane's origin; an undo step |
+| `image_data` | `blob` (an entry's hash) | `{data, ext}`: the file's bytes in base64, for the page to draw |
+| `image_scale` | `image_id`, `first` and `second` ([u, v] on the picture's plane from its center, model units), `distance` | a mesh reply: the picture scaled uniformly about `first` so the two points are `distance` apart |
+| `image_flip` | `image_id`, `axis` "u" or "v" | a mesh reply: the picture mirrored across its vertical or horizontal middle line |
+| `image_move` | `image_id`, `params` (the Move/Rotate values, as `sketch_move`), optional `commit` | without `commit`: `{image_id, plane, handles}`; with it a mesh reply (with `imageId` for Apply to Copy) |
+| `image_rename`, `image_lock`, `image_duplicate`, `image_delete` | `image_id`; `name`; `locked`; | a mesh reply (duplicate adds `imageId` of the copy); a locked image refuses every edit except renaming and unlocking |
 | `dimension_edit` | `selection`, `dimension`, `value`, `commit`, `flip?` | the same mesh reply as `tool_preview` / `tool_commit`: sets an editable dimension (see `edit` below) through the matching tool; `commit` false is the live preview, true is one undo step; an impossible edit is an error reply with a one-line reason |
 | `measure` | `selection` | `{items: [Measured], summary: [Row]}` measurements of the selection (one kind of item at a time) |
 | `tool_handles` | `tool`, `selection`, `params` | `{handles: [Handle], startsFrom}`: the on-screen manipulators for those values (see Handles); empty for a tool without any |
@@ -62,6 +68,8 @@ Replies to `tool_preview`/`tool_commit` also carry `preview` (bool) and `selecti
 | `usage_clear` | | `{}`; resets the usage counts |
 | `notice_get` | | `{acknowledged, epoch}`: whether this user has acknowledged the alpha notice (per user, in the shared data folder) |
 | `notice_ack` | | `{acknowledged: true, epoch}`; written atomically |
+
+Every mesh reply's header also carries `images`: the pictures of the current state, each `{id, name, plane, width, height, flip_u, flip_v, locked, blob, ext, px}` (the file bytes come from `image_data`). See `core/src/pliable/images.py`.
 
 `selection` is `{"faces": [ids], "edges": [ids], "vertices": [ids]}`; omitted lists are empty.
 

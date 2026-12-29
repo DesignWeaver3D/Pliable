@@ -23,6 +23,7 @@ from .tessellate import tessellate  # noqa: F401  (the benchmark patches server.
 from .topology import Topology
 from .handlers.sketch import SketchHandlers
 from .handlers.datum import DatumHandlers
+from .handlers.images import ImageHandlers
 from .handlers.tools import ToolHandlers
 from .handlers.session import SessionHandlers, _parked  # noqa: F401  (tests reach server._parked)
 from .handlers.queries import QueryHandlers
@@ -33,7 +34,7 @@ from .ops import OperationError  # noqa: F401
 from .serving import main, run  # noqa: F401  (launcher.py imports run; the console script imports main)
 
 
-class Session(SketchHandlers, DatumHandlers, ToolHandlers, SessionHandlers, QueryHandlers, BodyHandlers, FileHandlers):
+class Session(SketchHandlers, DatumHandlers, ImageHandlers, ToolHandlers, SessionHandlers, QueryHandlers, BodyHandlers, FileHandlers):
     def __init__(self, autosaver: Autosaver | None = None):
         self.document: Document | None = None
         self.autosaver = autosaver
@@ -94,6 +95,7 @@ class Session(SketchHandlers, DatumHandlers, ToolHandlers, SessionHandlers, Quer
             header["state"] = self.document.state_key
             header["sketches"] = self.document.sketch_list()
             header["datums"] = self.document.datum_list()
+            header["images"] = self.document.image_list()
             header["mirror"] = self.document.mirror
         if self.delta.enabled:
             frame = encode_delta(self.delta, header, mesh, extra_buffers, self._fresh_reply)
@@ -229,6 +231,14 @@ class Session(SketchHandlers, DatumHandlers, ToolHandlers, SessionHandlers, Quer
             return self._mirror_edit(request, kind)
         if kind in ("datum_add", "datum_rename", "datum_delete", "datum_move"):
             return self._datum_edit(request, kind)
+        if kind == "image_add":
+            return self._image_add(request)
+        if kind == "image_data":
+            return self._image_data(request)
+        if kind == "image_move":
+            return self._image_move(request)
+        if kind in ("image_rename", "image_delete", "image_duplicate", "image_lock", "image_flip", "image_scale"):
+            return self._image_edit(request, kind)
         if kind == "dimension_edit":
             return self._dimension_edit(request)
         if kind in ("tool_preview", "tool_commit"):

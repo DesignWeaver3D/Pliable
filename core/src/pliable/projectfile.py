@@ -28,7 +28,7 @@ from .bodies import BodyState
 FORMAT = 1
 KIND = "pliable-project"
 EXTENSION = ".plbl"
-KNOWN_OBJECTS = ("bodies", "sketches", "sketch_next", "datums", "datum_next", "mirror")  # the rest of `objects` is carried through untouched
+KNOWN_OBJECTS = ("bodies", "sketches", "sketch_next", "datums", "datum_next", "mirror", "images", "image_next")  # the rest of `objects` is carried through untouched
 
 
 class ProjectFileError(ValueError):
@@ -46,6 +46,9 @@ class Project:
     datum_next: int = 1
     mirror: dict | None = None  # mirror modeling mode: {name, plane} while on
     other: dict = field(default_factory=dict)  # object types this release does not know, kept for saving again
+    images: list[dict] = field(default_factory=list)  # pictures on planes (see images.py)
+    image_next: int = 1
+    image_blobs: dict = field(default_factory=dict)  # content hash -> file bytes, for the images listed (stored once each in the zip)
 
 
 def _brep_bytes(shape: TopoDS_Shape) -> bytes:
@@ -74,6 +77,10 @@ def _brep_shape(data: bytes) -> TopoDS_Shape:
         os.unlink(path)
 
 
+def _image_name(entry: dict) -> str:
+    return f"images/{entry['blob']}.{entry['ext']}"
+
+
 def pack(project: Project) -> bytes:
     objects = dict(project.other)
     objects["bodies"] = project.bodies.to_json()
@@ -82,11 +89,17 @@ def pack(project: Project) -> bytes:
     objects["datums"] = project.datums
     objects["datum_next"] = project.datum_next
     objects["mirror"] = project.mirror
+    objects["images"] = project.images
+    objects["image_next"] = project.image_next
     manifest = {"kind": KIND, "format": FORMAT, "name": project.name, "model": "model.brep", "objects": objects}
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("project.json", json.dumps(manifest))
         z.writestr("model.brep", _brep_bytes(project.shape))
+        for entry in project.images:
+            name = _image_name(entry)
+            if name not in z.namelist():
+                z.writestr(name, project.image_blobs[entry["blob"]])
     return out.getvalue()
 
 
@@ -95,7 +108,9 @@ def unpack(data: bytes) -> Project:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             manifest = json.loads(z.read("project.json"))
             model = z.read(str(manifest.get("model", "model.brep")))
-    except (zipfile.BadZipFile, KeyError, ValueError) as e:
+            images = list((manifest.get("objects") or {}).get("images") or [])
+            image_blobs = {e["blob"]: z.read(_image_name(e)) for e in images}
+    except (zipfile.BadZipFile, KeyError, ValueError, TypeError) as e:
         raise ProjectFileError("This is not a Pliable project file") from e
     if not isinstance(manifest, dict) or manifest.get("kind") != KIND:
         raise ProjectFileError("This is not a Pliable project file")
@@ -116,5 +131,8 @@ def unpack(data: bytes) -> Project:
         list(objects.get("datums") or []),
         int(objects.get("datum_next") or 1),
         objects.get("mirror") or None,
-        {k: v for k, v in objects.items() if k not in KNOWN_OBJECTS},
+        images=images,
+        image_next=int(objects.get("image_next") or 1),
+        image_blobs=image_blobs,
+        other={k: v for k, v in objects.items() if k not in KNOWN_OBJECTS},
     )
