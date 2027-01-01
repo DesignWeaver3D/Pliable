@@ -8,7 +8,7 @@ reply carrying the same id. Replies that include a mesh are binary frames
 
 import time
 
-from . import sketch, unwrap
+from . import pinneddims, sketch, unwrap
 from .sketch.freedomparts import point_freedom_by_part
 from .sketch.sizefreedom import free_circle_sizes
 from .usage import Usage
@@ -24,6 +24,7 @@ from .topology import Topology
 from .handlers.sketch import SketchHandlers
 from .handlers.datum import DatumHandlers
 from .handlers.images import ImageHandlers
+from .handlers.pinned import PinnedHandlers
 from .handlers.tools import ToolHandlers
 from .handlers.session import SessionHandlers, _parked  # noqa: F401  (tests reach server._parked)
 from .handlers.queries import QueryHandlers
@@ -34,7 +35,7 @@ from .ops import OperationError  # noqa: F401
 from .serving import main, run  # noqa: F401  (launcher.py imports run; the console script imports main)
 
 
-class Session(SketchHandlers, DatumHandlers, ImageHandlers, ToolHandlers, SessionHandlers, QueryHandlers, BodyHandlers, FileHandlers):
+class Session(SketchHandlers, DatumHandlers, ImageHandlers, PinnedHandlers, ToolHandlers, SessionHandlers, QueryHandlers, BodyHandlers, FileHandlers):
     def __init__(self, autosaver: Autosaver | None = None):
         self.document: Document | None = None
         self.autosaver = autosaver
@@ -97,6 +98,7 @@ class Session(SketchHandlers, DatumHandlers, ImageHandlers, ToolHandlers, Sessio
             header["datums"] = self.document.datum_list()
             header["images"] = self.document.image_list()
             header["mirror"] = self.document.mirror
+            header.setdefault("pinned", [pinneddims.describe(topology, entry) for entry in self.document.pinned_list()])
         if self.delta.enabled:
             frame = encode_delta(self.delta, header, mesh, extra_buffers, self._fresh_reply)
             if frame is not None:
@@ -229,6 +231,8 @@ class Session(SketchHandlers, DatumHandlers, ImageHandlers, ToolHandlers, Sessio
             return self._sketch_move(request)
         if kind in ("mirror_set", "mirror_clear"):
             return self._mirror_edit(request, kind)
+        if kind in ("pin_add", "pin_remove"):
+            return self._pin_edit(request, kind)
         if kind in ("datum_add", "datum_rename", "datum_delete", "datum_move"):
             return self._datum_edit(request, kind)
         if kind == "image_add":

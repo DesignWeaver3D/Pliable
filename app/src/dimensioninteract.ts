@@ -3,7 +3,7 @@ import { DOUBLE_TAP_MS, DRAG_START_PX, NS, type V, halves } from "./dimensionsvg
 import type { Dimension, DimensionOverlay } from "./dimensions.ts";
 
 /** The part of the DimensionOverlay this file uses. */
-export type DimInteractContext = Pick<DimensionOverlay, "activatedAt" | "current" | "dims" | "drewLabel" | "lastTap" | "onActivate" | "tapDown">;
+export type DimInteractContext = Pick<DimensionOverlay, "activatedAt" | "current" | "dims" | "drewLabel" | "lastTap" | "onActivate" | "single" | "tapDown">;
 
 /** An invisible rectangle over the text: the tooltip, the hover look and the double-click that opens the inline editor. */
 export function hitArea(ov: DimInteractContext, half: V, dim: Dimension, at: V): SVGElement {
@@ -44,7 +44,7 @@ export function hitArea(ov: DimInteractContext, half: V, dim: Dimension, at: V):
       ov.onActivate?.(index, at);
     });
     r.addEventListener("click", (e) => {
-      if (ov.dims.length === 1) {
+      if (ov.single) {
         e.stopPropagation();
         ov.onActivate?.(index, at);
       }

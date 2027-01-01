@@ -1,5 +1,8 @@
 /** Steps the browser tests share: opening the page ready for use, and the common actions done through page controls. */
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** How long a page may take to connect to the core and show the model: on a busy machine the usual 5 seconds are not enough. */
+export const CONNECT_MS = 45_000;
 
 /** Open the page with a fresh copy of the bracket sample and close the Getting started card (the alpha notice was read in
  *  firstrun.setup.ts). The core hands a reloaded page its previous session, so the sample is opened again to drop whatever
@@ -10,8 +13,9 @@ export async function openApp(page: Page): Promise<void> {
   await page.addLocatorHandler(question, async () => {
     await question.getByRole("button", { name: "Close Anyway" }).click();
   });
+  test.setTimeout(test.info().timeout + CONNECT_MS); // the wait for the connection does not use up the test's own time
   await page.goto("/");
-  await expect(page.locator("#status")).toContainText(/\d+ faces/);
+  await expect(page.locator("#status")).toContainText(/\d+ faces/, { timeout: CONNECT_MS });
   await page.getByRole("button", { name: "Got it" }).click();
   await page.locator("#menubtn").click();
   await page.locator("#demo").selectOption("bracket");
